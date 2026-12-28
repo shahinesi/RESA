@@ -1,4 +1,4 @@
-import {ageMs,visibleText} from './timing'
+import {ageMs,visibleText,waitingForClock,canAnnounce} from './timing'
 type Channel = {
   id: string; name: string; category: string; reference: string
   enabled: boolean; playback?: string; availability: string; authorization: string; compatibility: string
@@ -69,6 +69,8 @@ let generation = 0
 let socket: WebSocket | undefined
 let hls: import('hls.js').default | undefined
 let offset: number | undefined
+let bufferSeconds = 0
+let shortPlaylist = false
 let cues: Cue[] = []
 let epoch = ''
 let connected = false
@@ -117,6 +119,8 @@ function message(title:string, detail:string, retry=false) {
 }
 function state() {
   statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
+    waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
+    shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
 }
 let lastAnnounced = 0
@@ -124,14 +128,14 @@ function render() {
   const delay = Number(input('delay').value)*1000
   const position = video.currentTime*1000
   const now = performance.now()
-  const ready = el('idle').hidden && video.readyState >= 2
+  const ready = el('idle').hidden && video.readyState >= 2 && !waitingForClock(bufferSeconds,offset)
   const text = captions && ready
     ? visibleText(cues,position,offset,now,delay,input('finalOnly').checked) : ''
   if (caption.textContent!==text) caption.textContent=text
   // Keep screen reader announcements aligned with the player as well.
   if (!current || !ready) return
   for (const cue of cues) {
-    if (!cue.is_final || cue.sequence<=lastAnnounced) continue
+    if (!canAnnounce(cue,offset) || cue.sequence<=lastAnnounced) continue
     if (ageMs(cue,position,offset,now,delay)<0) break
     const follow=log.scrollHeight-log.scrollTop-log.clientHeight<45
     const line=document.createElement('p')
@@ -179,6 +183,8 @@ async function select(c:Channel) {
   hls=undefined
   connected=false
   offset=undefined
+  bufferSeconds=0
+  shortPlaylist=false
   video.onloadedmetadata=null
   video.onerror=null
   video.pause()
@@ -228,14 +234,22 @@ async function select(c:Channel) {
     }
     // This controls the player's live edge, not the model's acoustic context.
     const buffer = Number(new URLSearchParams(location.search).get('buffer'))
-    const timing = [30, 60, 120].includes(buffer) ? {liveSyncDuration:buffer} : {}
+    bufferSeconds = [30, 60, 120].includes(buffer) ? buffer : 0
+    const timing = bufferSeconds ? {liveSyncDuration:bufferSeconds} : {}
     const player=hls=new Hls({backBufferLength:20,maxBufferLength:15,...timing})
+    if (bufferSeconds) {
+      state()
+      player.on(Hls.Events.LEVEL_UPDATED,(_, {details})=>{
+        const short=details.live && details.totalduration < bufferSeconds
+        if(short!==shortPlaylist) { shortPlaylist=short; state() }
+      })
+    }
     let cc:number|undefined
     const offsets=new Map<number,number>()
     player.on(Hls.Events.INIT_PTS_FOUND,(_,d)=>{
       if(d.timescale>0 && d.id==='main') {
         offsets.set(d.frag.cc,1000*d.initPTS/d.timescale)
-        if(cc===d.frag.cc) { offset=offsets.get(cc); state() }
+        if(cc===d.frag.cc) { offset=offsets.get(cc); state(); render() }
       }
     })
     player.on(Hls.Events.FRAG_CHANGED,(_,d)=>{
@@ -243,11 +257,12 @@ async function select(c:Channel) {
       offset=offsets.get(cc)
       for (const k of offsets.keys()) if (k<cc-1) offsets.delete(k)
       state()
+      render()
     })
     player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal) fail()})
     player.attachMedia(video)
     player.loadSource(c.playback)
-  } catch { if(gen===generation && native) video.src=c.playback; else fail() }
+  } catch { if(gen===generation && native) { bufferSeconds=0; shortPlaylist=false; state(); video.src=c.playback } else fail() }
 }
 el('retry').onclick=()=>{if(current) void select(current)}
 el('expand').onclick=()=>void stage.requestFullscreen().catch(()=>{statusText.textContent='تمام‌صفحه در دسترس نیست'})

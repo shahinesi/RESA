@@ -23,3 +23,14 @@ test('final-only skips drafts while preserving the current final', () => {
   assert.equal(visibleText([cue,draft],1300,0,0,0,false),'بعدی')
 })
 
+test('delayed playback waits for media timing, live fallback ignores historical announcements', () => {
+  const {waitingForClock, canAnnounce} = require(process.env.RESA_TIMING_JS)
+  for (const seconds of [30,60,120]) {
+    assert.equal(waitingForClock(seconds,undefined),true)
+    assert.equal(waitingForClock(seconds,0),false)
+  }
+  assert.equal(waitingForClock(0,undefined),false)
+  assert.equal(canAnnounce({...cue,replay:true},undefined),false)
+  assert.equal(canAnnounce({...cue,replay:true},0),true)
+  assert.equal(canAnnounce(cue,undefined),true)
+})

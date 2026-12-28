@@ -31,3 +31,12 @@ export function visibleText(cues: TimedText[], playerMs: number, offset: number 
   return ''
 }
 
+
+// Arrival time tracks the server, which can be a full playlist ahead of the viewer.
+export function waitingForClock(bufferSeconds: number, offset: number | undefined): boolean {
+  return bufferSeconds > 0 && offset === undefined
+}
+
+export function canAnnounce(cue: TimedText, offset: number | undefined): boolean {
+  return cue.is_final && (offset !== undefined || !cue.replay)
+}

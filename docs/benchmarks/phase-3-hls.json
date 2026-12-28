@@ -1,0 +1,62 @@
+{
+  "worker_start_ms": 2,
+  "ffmpeg": {
+    "exit": 0,
+    "duration_s": 162.923,
+    "cpu_pct": 0.701,
+    "peak_mib": 26.52
+  },
+  "worker": {
+    "exit": 0,
+    "duration_s": 162.922,
+    "cpu_pct": 62.907,
+    "peak_mib": 168.72
+  },
+  "first_filter_ms": 276,
+  "first_pts": 22400,
+  "last_pts": 2608000,
+  "pts_gaps": 0,
+  "rtf": 0.67343,
+  "events": {
+    "load_ms": 213.0,
+    "first_ms": 468.0,
+    "elapsed_s": 162.294,
+    "input_s": 161.7,
+    "frames": 1617.0,
+    "skipped": 0.0,
+    "mean_pending": 0.476,
+    "peak_pending": 7.0,
+    "partial": 368.0,
+    "finals": 43.0,
+    "compute_s": 108.8937,
+    "events": 411,
+    "unique_finals": 43,
+    "epochs": 1,
+    "partial_lag": {
+      "median_ms": 319.0,
+      "p95_ms": 642
+    },
+    "final_lag": {
+      "median_ms": 5360,
+      "p95_ms": 15896
+    },
+    "ready_at_0s": 0,
+    "ready_at_5s": 5,
+    "ready_at_10s": 24,
+    "ready_at_15s": 36,
+    "ready_at_20s": 41,
+    "ready_at_30s": 43,
+    "ready_at_60s": 43,
+    "ready_at_120s": 42
+  },
+  "vtt_cues": 32,
+  "first_final_ms": 6897,
+  "quality": {
+    "word_edits": 22,
+    "words": 354,
+    "char_edits": 23,
+    "chars": 1877,
+    "wer": 0.06215,
+    "cer": 0.01225
+  }
+}

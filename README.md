@@ -17,6 +17,8 @@ RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read capt
 
 **Research preview.** You can explore the player and test recognition with recordings. All eight sample channels are disabled pending source and rights verification. Live playback with captions has yet to be verified end to end.
 
+[Phase 3 · Local HLS measurements and remaining browser checks](docs/benchmarks/phase-3-local-e2e.md)
+
 ## One word changes the sentence
 
 In the example above, the first draft says **«اختلاف»** (difference). A moment later, the recognizer switches to **«اختلال»** (disorder). The player updates the same line in place. Only the confirmed sentence enters the transcript.
