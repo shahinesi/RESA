@@ -88,3 +88,26 @@ curl -fsS http://127.0.0.1:8080/api/v1/channels
 ```
 
 Use the same tab sequentially at /, /?buffer=30 and /?buffer=60. Inspect the existing browser WebSocket in DevTools for status 101, drafts, finals and sequence continuity. Avoid a second subscriber. Compare actual live edge minus currentTime with the requested delay and rendered cue PTS with the player media origin. Check final-only, contrast, history and recovery. Record server and FFmpeg status via scripts/observe.py and browser metrics separately. Track the remux producer separately from the application. Start the 30-minute timer only after one viewer has working video and captions. These steps remain pending.
+
+## Recovery attempt · 29 December 2026
+
+The workspace is on arm64 macOS, but the command context remains restricted. Host identity alone does not establish unrestricted execution. The permission request for a single loopback probe was rejected by the session's approval policy (sandbox approval disabled). No security controls were changed.
+
+The local Git directory has an unborn main, no remote and no tracked files. The GitHub connector confirmed the repository identity and the supplied main commit. Comparing 55 text files against GitHub main identified differences in src/main.rs, src/pipeline.rs and apps/web/main.ts. The local files and earlier benchmark artifacts were preserved. Local Git metadata is read-only in this session.
+
+### Commands and results
+
+- DNS and HTTPS probes for github.com, index.crates.io and registry.npmjs.org failed at name resolution.
+- Independent IPv4 and IPv6 loopback bind/listen probes on ephemeral ports returned EPERM.
+- `cargo build --offline --release --bin resa` failed because the pinned TinyASR Git source was not cached.
+- `npm --prefix apps/web install --package-lock-only --ignore-scripts --offline` failed with ENOTCACHED for hls.js.
+- `cargo fmt --all -- --check` passed.
+- Standalone Rust tests for scripts/rolling_audio.rs and src/pipeline/input.rs each passed.
+- The five timing tests passed after compiling timing.ts with the available TypeScript compiler.
+- A fresh scratch copy of the current UI passed TypeScript checking and bundled with cached Vite 6.4.2. This does not validate the declared Vite 7.3.6 toolchain. The notices step failed because the scratch hls.js package lacks LICENSE.
+
+### Remaining validation
+
+No full backend build, application startup, browser playback, WebSocket upgrade or live caption synchronization was verified in this attempt. No screenshots were captured. The 30-minute application soak has not started. CPU, RSS, browser metrics, synchronization error and memory growth remain unmeasured. The earlier recorded-input results above remain separate from end-to-end results.
+
+Use the supported local Codex permission controls to allow the required network and loopback operations, or start a local session that permits them. Then generate the lockfiles, build and test the real application, and follow the recorded-mode procedure above with one viewer. Confirm 30-second and 60-second playback delays before choosing a default. Start the soak only after successful playback with real captions.
