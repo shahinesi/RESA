@@ -1,0 +1,32 @@
+[package]
+name = "resa"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+serde = { version = "1", features = ["derive","rc"] }
+serde_json = "1"
+thiserror = "2"
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "39021c5372df3d311c9968583c60331e03ab097b" }
+tokio = { version = "1.48", features = ["rt-multi-thread","macros","net","process","io-util","sync","signal","time"] }
+tokio-util = {version = "0.7", features = ["rt"]}
+toml = "0.9"
+tower-http = { version = "0.6", features = ["fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json"] }
+url = "2"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tokio-tungstenite = "0.28"
+futures-util = "0.3"
+proptest = "1"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

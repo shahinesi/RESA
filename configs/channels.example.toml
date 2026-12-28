@@ -1,0 +1,87 @@
+[[channels]]
+id = "tv1"
+name = "شبکه یک"
+category = "عمومی"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "tv2"
+name = "شبکه دو"
+category = "عمومی"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "tv3"
+name = "شبکه سه"
+category = "عمومی"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "news"
+name = "شبکه خبر"
+category = "خبری"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "sport"
+name = "شبکه ورزش"
+category = "ورزشی"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "amoozesh"
+name = "شبکه آموزش"
+category = "آموزشی"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "pooya"
+name = "شبکه پویا"
+category = "کودک"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"
+
+[[channels]]
+id = "mostanad"
+name = "شبکه مستند"
+category = "مستند"
+reference = "https://sepehr.irib.ir/"
+protocol = "hls"
+enabled = false
+availability = "unverified"
+authorization = "unverified"
+compatibility = "unverified"

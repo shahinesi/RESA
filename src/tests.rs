@@ -1,0 +1,62 @@
+use super::{pipeline::*, registry::*, subtitle::*};
+use proptest::prelude::*;
+#[test]
+fn persian() {
+    assert_eq!(normalize("  علي   مي‌گويد  ،\n سلام ! "), "علی می‌گوید، سلام!");
+    assert_eq!(normalize("كتاب‌ها ۱۲.۵"), "کتاب‌ها ۱۲.۵");
+}
+proptest! {
+ #[test] fn stable(s in ".{0,150}") {let t=normalize(&s);prop_assert_eq!(normalize(&t),t);}
+}
+#[test]
+fn revisions() {
+    let f = Feed::new("a");
+    f.publish(1, Piece::new("یک", 100, 300, false));
+    f.publish(1, Piece::new("یک دو", 100, 500, false));
+    assert_eq!(f.snapshot().len(), 1);
+    f.publish(1, Piece::new("یک دو", 100, 500, true));
+    f.publish(1, Piece::new("یک دو", 100, 500, true));
+    f.publish(1, Piece::new("تکرار", 50, 60, true));
+    f.publish(1, Piece::new("یک دو", 600, 900, true));
+    let s = f.snapshot();
+    assert_eq!(s.len(), 2);
+    assert_eq!((s[0].sequence, s[0].segment_id, s[1].sequence), (3, 1, 4));
+    assert!(s[0].end_ms <= s[1].start_ms);
+    assert!(vtt(&s).contains("00:00:00.100 --> 00:00:00.500"));
+}
+#[test]
+fn lag_is_bounded() {
+    let f = Feed::new("a");
+    let (_, mut rx) = f.subscribe();
+    for i in 0..200 {
+        f.publish(1, Piece::new("الف", i * 10, i * 10 + 5, true));
+    }
+    assert!(matches!(
+        rx.try_recv(),
+        Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_))
+    ));
+    assert_eq!(f.snapshot().len(), 32);
+}
+#[test]
+fn registry_and_lifecycle() {
+    let raw = include_str!("../configs/channels.example.toml");
+    assert!(parse(&format!("{raw}\n{raw}")).is_err());
+    assert!(parse(&raw.replace("false", "true")).is_err());
+    let r = parse(raw).unwrap();
+    assert!(!r["tv1"].claim());
+    let mut spec = r["tv1"].spec.clone();
+    spec.enabled = true;
+    let worker = Channel::new(spec);
+    assert!(worker.claim());
+    assert!(!worker.claim());
+    assert!(backoff(2, 0) > backoff(1, 0));
+    assert!(backoff(100, 999) <= std::time::Duration::from_secs(31));
+}
+#[test]
+fn pts_parser() {
+    assert_eq!(
+        frame_pts("[Parsed_ashowinfo_3 @ a] n:2 pts:3200 pts_time:0.2 nb_samples:1600"),
+        Some(3200)
+    );
+    assert_eq!(frame_pts("pts:123"), None);
+}
