@@ -1,3 +1,4 @@
+import {ageMs,visibleText} from './timing'
 type Channel = {
   id: string; name: string; category: string; reference: string
   enabled: boolean; playback?: string; availability: string; authorization: string; compatibility: string
@@ -53,6 +54,7 @@ for (const node of settings.querySelectorAll<HTMLInputElement | HTMLSelectElemen
   node.oninput = () => {
     storage.write(node.id,node instanceof HTMLInputElement && node.type==='checkbox' ? String(node.checked) : node.value)
     apply()
+    render()
   }
 }
 apply()
@@ -117,46 +119,40 @@ function state() {
   statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
 }
+let lastAnnounced = 0
 function render() {
-  const delay=Number(input('delay').value)*1000
-  let text=''
-  if (captions && el('idle').hidden && video.readyState>=2) {
-    const now=performance.now()
-    const pts=video.currentTime*1000+(offset??0)-delay
-    const wrap=2**33/90
-    for (let i=cues.length-1;i>=0;i--) {
-      const c=cues[i]
-      const delta=pts-c.start_ms
-      const age=offset===undefined ? now-c.arrival-Math.max(0,delay) : delta-Math.round(delta/wrap)*wrap
-      const duration=offset===undefined ? 4400 : Math.max(1800,c.end_ms-c.start_ms+1200)
-      if (age>=0 && age<duration && !(offset===undefined && c.replay)) {
-        const words=c.text.split(' ')
-        text=words.slice(-14).join(' ')
-        break
-      }
-    }
-  }
+  const delay = Number(input('delay').value)*1000
+  const position = video.currentTime*1000
+  const now = performance.now()
+  const ready = el('idle').hidden && video.readyState >= 2
+  const text = captions && ready
+    ? visibleText(cues,position,offset,now,delay,input('finalOnly').checked) : ''
   if (caption.textContent!==text) caption.textContent=text
+  // Keep screen reader announcements aligned with the player as well.
+  if (!current || !ready) return
+  for (const cue of cues) {
+    if (!cue.is_final || cue.sequence<=lastAnnounced) continue
+    if (ageMs(cue,position,offset,now,delay)<0) break
+    const follow=log.scrollHeight-log.scrollTop-log.clientHeight<45
+    const line=document.createElement('p')
+    line.textContent=cue.text
+    log.append(line)
+    if (log.childElementCount>32) log.firstElementChild?.remove()
+    if (follow) log.scrollTop=log.scrollHeight
+    lastAnnounced=cue.sequence
+  }
 }
 video.ontimeupdate=render
 function receive(c:Cue) {
   if (c.version!==1 || c.channel_id!==current?.id) return
   const key=c.event_id.slice(0,c.event_id.lastIndexOf('-'))+'/'+c.epoch
-  if (key!==epoch) { epoch=key; cues=[]; log.replaceChildren(); lastSeq=0 }
+  if (key!==epoch) { epoch=key; cues=[]; log.replaceChildren(); lastSeq=0; lastAnnounced=0 }
   if (c.sequence<=lastSeq) return
   lastSeq=c.sequence
   c.arrival=performance.now()
   cues=cues.filter(old=>old.segment_id!==c.segment_id)
   if (c.text) cues.push(c)
   if (cues.length>33) cues.shift()
-  if (c.is_final) {
-    const follow=log.scrollHeight-log.scrollTop-log.clientHeight<45
-    const line=document.createElement('p')
-    line.textContent=c.text
-    log.append(line)
-    if (log.childElementCount>32) log.firstElementChild?.remove()
-    if (follow) log.scrollTop=log.scrollHeight
-  }
   render()
 }
 function connect(id:string, gen:number, attempt=0) {
@@ -230,7 +226,10 @@ async function select(c:Channel) {
       else fail()
       return
     }
-    const player=hls=new Hls({backBufferLength:20,maxBufferLength:15})
+    // This controls the player's live edge, not the model's acoustic context.
+    const buffer = Number(new URLSearchParams(location.search).get('buffer'))
+    const timing = [30, 60, 120].includes(buffer) ? {liveSyncDuration:buffer} : {}
+    const player=hls=new Hls({backBufferLength:20,maxBufferLength:15,...timing})
     let cc:number|undefined
     const offsets=new Map<number,number>()
     player.on(Hls.Events.INIT_PTS_FOUND,(_,d)=>{
@@ -274,4 +273,52 @@ async function load() {
   }
 }
 el('reload').onclick=()=>void load()
-void load()
+// A local replay document embeds only recorded media and the measured final cues.
+// It never opens a channel, starts a socket or calls a remote service.
+function replay(data: HTMLElement) {
+  const recording: {media:string, lines:{start:number,end:number,text:string}[]} =
+    JSON.parse(data.textContent ?? '{}')
+  el('name').textContent='بازپخش آزمایشی گفتار فارسی'
+  el('channels').textContent='صدای ضبط‌شده از مجموعهٔ مانا، همراه با زیرنویس نهایی رسا'
+  input('search').hidden=true
+  selectedCategory.hidden=true
+  statusText.textContent='بازپخش محلی · زمان‌بندی بر اساس صوت'
+  video.setAttribute('aria-label','بازپخش گفتار فارسی')
+  video.src=recording.media
+  video.hidden=false
+  el('idle').hidden=true
+  el<HTMLButtonElement>('expand').disabled=!document.fullscreenEnabled
+  offset=0
+  let shown=-1
+  function sync() {
+    const position=video.currentTime*1000
+    const index=recording.lines.filter(line=>line.start<=position).length
+    if (shown!==index) {
+      const rows=recording.lines.slice(Math.max(0,index-32),index)
+      if(index===shown+1 && rows.length) {
+        const p=document.createElement('p')
+        p.textContent=rows[rows.length-1].text
+        log.append(p)
+        if(log.childElementCount>32) log.firstElementChild?.remove()
+      } else {
+        log.replaceChildren(...rows.map(line=>{
+          const p=document.createElement('p')
+          p.textContent=line.text
+          return p
+        }))
+      }
+      shown=index
+    }
+    render()
+  }
+  cues=recording.lines.map((line,i)=>({
+    version:1,channel_id:'recording',sequence:i,segment_id:i,event_id:String(i),
+    epoch:1,start_ms:line.start,end_ms:line.end,text:line.text,is_final:true,arrival:0
+  }))
+  video.ontimeupdate=sync
+  video.onseeked=sync
+  video.onended=()=>{caption.textContent=''}
+}
+const recording=document.getElementById('resa-recording')
+if (recording && location.protocol==='file:') replay(recording)
+else void load()

@@ -1,13 +1,20 @@
 use crate::subtitle::Piece;
 use std::path::Path;
 use tinyasr::{Event, Models, Session, Word};
+#[derive(Debug, thiserror::Error)]
+pub enum RecognitionError {
+    #[error("model load failed: {0}")]
+    Model(&'static str),
+    #[error("Persian session failed: {0}")]
+    Session(String),
+}
 pub trait Recognizer {
     fn push(&mut self, pcm: &[f32], emit: &mut dyn FnMut(Piece));
     fn finish(&mut self, emit: &mut dyn FnMut(Piece));
 }
-pub fn load(dir: &Path) -> anyhow::Result<Models> {
+pub fn load(dir: &Path) -> Result<Models, RecognitionError> {
     let mut model = Models::load_file(dir.join("fa.tzf"), dir.join("silero_vad.onnx"))
-        .map_err(anyhow::Error::msg)?;
+        .map_err(RecognitionError::Model)?;
     model.set_threads(1);
     Ok(model)
 }
@@ -15,9 +22,10 @@ pub struct Persian<'m> {
     inner: Session<'m>,
 }
 impl<'m> Persian<'m> {
-    pub fn new(model: &'m Models) -> anyhow::Result<Self> {
+    pub fn new(model: &'m Models) -> Result<Self, RecognitionError> {
         Ok(Self {
-            inner: Session::new(model, "fa", Default::default()).map_err(anyhow::Error::msg)?,
+            inner: Session::new(model, "fa", Default::default())
+                .map_err(RecognitionError::Session)?,
         })
     }
 }
