@@ -1,8 +1,18 @@
+![RESA — a television showing Tehran beside an audio waveform](docs/media/resa.jpg)
+
+<p align="center"><a href="README.fa.md">🇮🇷 راهنمای فارسی</a>　·　<strong>English</strong></p>
+
 # رسا · RESA
 
 **پیام، روشن برای همه.** Live Persian captions for authorized Iranian television. RESA serves a Persian RTL player and a read-only caption API. Speech recognition runs once per enabled channel. Video travels directly from the rights holder to the viewer.
 
 **Engineering status:** source implementation awaiting compilation, tests and live validation. The sample catalog contains eight discovery entries and **zero verified feeds**. It starts without weights and deliberately returns 503 on readiness. It is not a nationwide coverage list. No authorized HLS URL, playback grant, sample recording or performance result is supplied.
+
+## How captions evolve
+
+![Illustration of the Persian words for “Today it is raining in Tehran” appearing progressively before confirmation](docs/media/captions.gif)
+
+This animation illustrates how a partial caption grows into a confirmed sentence. It uses example text and does not show measured recognition speed or a live broadcast.
 
 ## Design
 
