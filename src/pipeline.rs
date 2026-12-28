@@ -53,17 +53,56 @@ async fn ingest(
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
-    let mut child=Command::new("ffmpeg").args(["-nostdin","-hide_banner","-nostats","-loglevel","info",
- "-protocol_whitelist","https,tls,tcp,crypto","-tls_verify","1","-rw_timeout","10000000","-live_start_index","-2","-re","-copyts","-i",media,
- "-map","0:a:0","-vn","-sn","-dn","-threads","1","-af",
- "aresample=16000,aformat=sample_fmts=flt:channel_layouts=mono,asettb=1/16000,asetnsamples=n=1600:p=1,ashowinfo",
- "-c:a","pcm_f32le","-f","f32le","pipe:1"])
- .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).spawn()?;
+    let filters = concat!(
+        "aresample=16000,aformat=sample_fmts=flt:channel_layouts=mono,",
+        "asettb=1/16000,asetnsamples=n=1600:p=1,ashowinfo"
+    );
+    let mut child = Command::new("ffmpeg")
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-nostats",
+            "-loglevel",
+            "info",
+            "-protocol_whitelist",
+            "https,tls,tcp,crypto",
+            "-tls_verify",
+            "1",
+            "-rw_timeout",
+            "10000000",
+            "-live_start_index",
+            "-2",
+            "-re",
+            "-copyts",
+            "-i",
+            media,
+            "-map",
+            "0:a:0",
+            "-vn",
+            "-sn",
+            "-dn",
+            "-threads",
+            "1",
+            "-af",
+            filters,
+            "-c:a",
+            "pcm_f32le",
+            "-f",
+            "f32le",
+            "pipe:1",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
     ch.metrics().ffmpeg_pid = child.id();
     let mut audio = child.stdout.take().unwrap();
     let mut log = BufReader::new(child.stderr.take().unwrap());
     let mut bytes = [0u8; N * 4];
     let mut line = Vec::with_capacity(512);
+    let connecting = Instant::now();
+    let mut first = true;
     let pump = async {
         loop {
             let read = async {
@@ -79,6 +118,10 @@ async fn ingest(
                 Ok::<i64, anyhow::Error>(pts)
             };
             let pts = timeout(Duration::from_secs(15), read).await??;
+            if first {
+                ch.metrics().ingest_ms = connecting.elapsed().as_millis() as u64;
+                first = false;
+            }
             let mut data = Box::new([0.; N]);
             for (sample, raw) in data.iter_mut().zip(bytes.chunks_exact(4)) {
                 let x = f32::from_le_bytes(raw.try_into().unwrap());
@@ -94,7 +137,8 @@ async fn ingest(
                 .await?
                 .map_err(|_| anyhow::anyhow!("worker stopped"))?;
             let mut stats = ch.metrics();
-            stats.queue_peak = stats.queue_peak.max(tx.max_capacity() - tx.capacity());
+            stats.queue_depth = tx.max_capacity() - tx.capacity();
+            stats.queue_peak = stats.queue_peak.max(stats.queue_depth);
         }
         #[allow(unreachable_code)]
         Ok::<(), anyhow::Error>(())
@@ -104,6 +148,14 @@ async fn ingest(
     let _ = child.wait().await;
     ch.metrics().ffmpeg_pid = None;
     result
+}
+// On a short reconnect HLS commonly repeats the last one or two segments.
+// Larger backwards jumps may indicate a new presentation clock.
+fn replayed(previous: Option<(u64, i64)>, frame: &Frame) -> bool {
+    previous.is_some_and(|(source, next)| {
+        let behind = next.saturating_sub(frame.pts);
+        source != frame.source && (N as i64..=30 * 16_000).contains(&behind)
+    })
 }
 fn decode(
     ch: Arc<Channel>,
@@ -121,7 +173,12 @@ fn decode(
     let mut epoch = 0;
     while let Some(frame) = rx.blocking_recv() {
         let wait = frame.queued.elapsed().as_millis() as u64;
+        if replayed(previous, &frame) {
+            ch.metrics().skipped_frames += 1;
+            continue;
+        }
         if wait > 850 {
+            ch.metrics().skipped_frames += 1;
             previous = None;
             continue;
         }
@@ -151,6 +208,7 @@ fn decode(
         stats.inference_us += (begin.elapsed().as_micros() as u64).saturating_sub(subtitle_us);
         stats.subtitle_us += subtitle_us;
         stats.queue_ms = wait;
+        stats.queue_depth = rx.len();
         stats.last_frame_unix_ms = now_ms();
         stats.phase = "live";
     }
@@ -212,4 +270,21 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
     }
     tracing::warn!(channel=%ch.spec.id,component,delay_ms=delay.as_millis() as u64,"retry");
     tokio::select! {_=sleep(delay)=>{},_=stop.cancelled()=>{}}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn restart_skips_a_repeated_media_window() {
+        let frame = Frame {
+            data: Box::new([0.; N]),
+            pts: 16_000,
+            source: 2,
+            queued: Instant::now(),
+        };
+        assert!(replayed(Some((1, 32_000)), &frame));
+        assert!(!replayed(Some((1, 16_000)), &frame));
+        assert!(!replayed(Some((1, 1_000_000)), &frame));
+    }
 }

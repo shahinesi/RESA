@@ -1,0 +1,3 @@
+# Contributing
+
+Read README.md, docs/architecture.md and SECURITY.md first. Keep processing independent of subscribers. Add a failing test for a regression, implement the smallest correction and run the documented checks with authorization. Record test scope, platform, source permissions and limitations in the pull request. Never commit model files, private streams or captured speech. Keep text transformations conservative, machine contracts versioned, public controls in Persian and technical docs in English. Include keyboard and screen-reader results for interface changes. Contributions to RESA code are under GPL-3.0-only.

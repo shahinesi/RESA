@@ -1,0 +1,11 @@
+# Security and privacy
+
+Send suspected vulnerabilities privately through GitHub private vulnerability reporting when enabled, or contact the maintainer privately. Include versions and a minimal redacted reproduction. Never post stream credentials or captured speech in an issue.
+
+The TOML file, model directory, FFmpeg executable, origin and upstream playlists are privileged inputs. Protect them from writes. Use only a reviewed public HTTPS media URL without credentials, signed paths, tokens, cookies or query parameters. Every channel metadata field except evidence is public. Review API output before exposure. There is no user-supplied media endpoint. Keep models outside the static root. Model parsers and native SIMD dependencies remain part of the trust boundary.
+
+The URL checks cannot prevent DNS rebinding, redirects or hostile nested playlists. Before enabling sources restrict egress at the host to authorized public media destinations and DNS. Block loopback, private, link-local, metadata and internal networks including IPv6 for outbound media. Enforce TLS validation and test subresource certificate rejection. Never work around geographic controls, authentication or DRM. FFmpeg runs as a child with fixed arguments, restricted protocols and no shell. Do not mount credentials or a Docker socket.
+
+Terminate TLS on a trusted reverse proxy, preserve Host, forward Upgrade/Connection, disallow unknown hosts, limit connections, request rate and headers, and protect status metrics. Browser WebSockets require same host when Origin is present. Non-browser subscribers are public. Use a restrictive CSP allowing scripts, fonts and styles from self, workers from self and blob, media from blob and approved sources, and connections to the API and approved HLS domains. Set no-store on /api. Avoid recording request bodies, audio, transcript content or FFmpeg diagnostics. The server holds only rolling subtitle history. Browser settings persist locally. Watching exposes the viewer's IP to the upstream media host.
+
+Review lockfiles, audit dependencies and model provenance, record image digests, inspect the final FFmpeg build, set CPU/memory/PID budgets and test overload before public deployment. A native hang cannot be cancelled safely inside the blocking thread. Use external supervision with a stop timeout.

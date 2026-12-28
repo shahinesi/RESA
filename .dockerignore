@@ -1,0 +1,15 @@
+**
+!Cargo.toml
+!Cargo.lock
+!LICENSE
+!src/
+!src/**
+!configs/
+!configs/channels.example.toml
+!apps/
+!apps/web/
+!apps/web/**
+apps/web/node_modules
+apps/web/dist
+apps/web/.env*
+apps/web/.npmrc

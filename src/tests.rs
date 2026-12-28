@@ -60,3 +60,25 @@ fn pts_parser() {
     );
     assert_eq!(frame_pts("pts:123"), None);
 }
+
+#[test]
+fn epoch_isolation_and_clear() {
+    let feed = Feed::new("news");
+    feed.publish(1, Piece::new("قبل", 400, 600, true));
+    feed.publish(2, Piece::new("امروز", 0, 200, false));
+    feed.publish(1, Piece::new("قدیمی", 700, 800, true));
+    assert_eq!(feed.snapshot().len(), 1);
+    feed.publish(2, Piece::new("", 0, 0, false));
+    assert!(feed.snapshot().is_empty());
+}
+#[tokio::test]
+async fn cancelled_worker_stops_before_loading() {
+    let registry = parse(include_str!("../configs/channels.example.toml")).unwrap();
+    let mut spec = registry["tv1"].spec.clone();
+    spec.enabled = true;
+    let channel = std::sync::Arc::new(Channel::new(spec));
+    let stop = tokio_util::sync::CancellationToken::new();
+    stop.cancel();
+    supervise(channel.clone(), std::path::PathBuf::new(), stop).await;
+    assert_eq!(channel.metrics().phase, "stopped");
+}

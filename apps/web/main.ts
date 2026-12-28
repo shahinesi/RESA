@@ -183,6 +183,7 @@ async function select(c:Channel) {
   hls=undefined
   connected=false
   offset=undefined
+  video.onloadedmetadata=null
   video.onerror=null
   video.pause()
   video.removeAttribute('src')
@@ -219,11 +220,16 @@ async function select(c:Channel) {
   }
   video.hidden=false
   connect(c.id,gen)
-  if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src=c.playback; return }
+  const native=video.canPlayType('application/vnd.apple.mpegurl')
+  if (native && !window.MediaSource) { video.src=c.playback; return }
   try {
     const {default:Hls}=await import('hls.js')
     if(gen!==generation) return
-    if(!Hls.isSupported()) return fail()
+    if(!Hls.isSupported()) {
+      if (native) video.src=c.playback
+      else fail()
+      return
+    }
     const player=hls=new Hls({backBufferLength:20,maxBufferLength:15})
     let cc:number|undefined
     const offsets=new Map<number,number>()
@@ -242,7 +248,7 @@ async function select(c:Channel) {
     player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal) fail()})
     player.attachMedia(video)
     player.loadSource(c.playback)
-  } catch { fail() }
+  } catch { if(gen===generation && native) video.src=c.playback; else fail() }
 }
 el('retry').onclick=()=>{if(current) void select(current)}
 el('expand').onclick=()=>void stage.requestFullscreen().catch(()=>{statusText.textContent='تمام‌صفحه در دسترس نیست'})

@@ -38,6 +38,7 @@ pub struct Spec {
     pub compatibility: Status,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playback: Option<String>,
+    #[serde(skip_serializing)]
     pub evidence: Option<String>,
 }
 #[derive(Deserialize)]
@@ -96,6 +97,9 @@ pub struct Metrics {
     pub inference_us: u64,
     pub queue_ms: u64,
     pub queue_peak: usize,
+    pub queue_depth: usize,
+    pub skipped_frames: u64,
+    pub ingest_ms: u64,
     pub subtitle_us: u64,
     pub last_frame_unix_ms: u64,
     pub ffmpeg_pid: Option<u32>,
