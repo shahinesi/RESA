@@ -1,0 +1,14 @@
+{
+  "ffmpeg": {
+    "exit": 0,
+    "duration_s": 60.528,
+    "cpu_pct": 0.319,
+    "peak_mib": 19.25
+  },
+  "worker": {
+    "exit": 0,
+    "duration_s": 60.528,
+    "cpu_pct": 61.648,
+    "peak_mib": 163.73
+  }
+}

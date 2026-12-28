@@ -2,16 +2,17 @@
 
 ## Runtime
 
+See the [recorded-input benchmark](benchmarks/README.md) for the offline workflow. Keep exactly one viewer for local checks. Do not run the fan-out harness during this phase.
+
 Use a test host, a licensed feed and one enabled channel. Start the server with the release binary. Record OS, CPU, core count, memory, model hashes, FFmpeg flags, source segment duration, test window, Rust version and lockfile revisions.
 
 ```sh
 cargo build --locked --release --examples
 python3 scripts/observe.py "$(pgrep -x resa | head -1)" tv1 --samples 150
-# Concurrently, from a second shell
-target/release/examples/fanout tv1 50 240
+# Observe one browser tab subscribed to the authorized channel.
 ```
 
-Compare idle process with zero channels, one channel without subscribers, then 1, 10 and 50 subscribers. Repeat after warm-up. Measure FFmpeg separately. ps gives process RSS (KiB) and platform-specific CPU percentages. Report the single-channel minus idle process delta as an estimate, never as private thread RSS. Multiple threads share the heap. Use a profiler for exact attribution. Compare cumulative inference_us / (audio_ms × 1000), queue peak in frames, last wait, subtitle_us, websocket sends/sec (includes replay), client counts, disconnects and retries. Require sustained RTF < 1 and target < 0.7 with production load. Watch for drift over several hours. Count sent events separately from messages received. No measurements are included.
+Compare idle process with zero channels, one channel without subscribers, then one subscriber. Repeat after warm-up. Measure FFmpeg separately. ps gives process RSS (KiB) and platform-specific CPU percentages. Report the single-channel minus idle process delta as an estimate, never as private thread RSS. Multiple threads share the heap. Use a profiler for exact attribution. Compare cumulative inference_us / (audio_ms × 1000), queue peak in frames, last wait, subtitle_us, websocket sends/sec (includes replay), client counts, disconnects and retries. Require sustained RTF < 1 and target < 0.7 with production load. Watch for drift over several hours. Count sent events separately from messages received. Do not extrapolate from one viewer to server capacity.
 
 For latency use an authorized reference feed containing a visible synchronized clock and a known speech onset. Capture origin, first audio PTS at ingest, enqueue/dequeue, first partial and commit, send, browser receipt and first painted video frame containing text. Use a common recorded reference for end-to-end delay, monotonic clocks for each process and never subtract unrelated machine timestamps. Report p50/p95 and missing cues, stratified by program. See architecture.md for budgets. Test blocked input, PTS jumps, silence, socket throttling, browser suspend and restoration. Interrupt the controlled source, check backoff and automatic recovery, then stop the service and check for orphan FFmpeg children.
 

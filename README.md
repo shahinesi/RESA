@@ -6,7 +6,9 @@
 
 **پیام، روشن برای همه.** Live Persian captions for authorized Iranian television. RESA serves a Persian RTL player and a read-only caption API. Speech recognition runs once per enabled channel. Video travels directly from the rights holder to the viewer.
 
-**Engineering status:** source implementation awaiting compilation, tests and live validation. The sample catalog contains eight discovery entries and **zero verified feeds**. It starts without weights and deliberately returns 503 on readiness. It is not a nationwide coverage list. No authorized HLS URL, playback grant, sample recording or performance result is supplied.
+**Local validation:** Native Persian TinyASR ran on 36 recorded ManaTTS clips. Streaming final text scored 22 word edits in 354 reference words (6.21% WER) and 1.23% CER. These numbers describe a short, single-speaker recording. The full server, browser and live TV path remain unverified. The example catalog contains eight discovery entries and **zero verified feeds**. Without an active worker, readiness returns 503 by design.
+
+See the [Phase 2 report, reproducible commands and limitations](docs/benchmarks/README.md). Model files, recordings and local transcripts stay outside version control.
 
 ## How captions evolve
 
@@ -136,7 +138,9 @@ docker compose config
 docker compose build
 ```
 
-Use [validation.md](docs/validation.md) for the local fan-out harness, isolated process metrics, reconnect tests and WER/CER evaluation. Example: `target/release/examples/fanout tv1 50 240`. The 2–4 second target depends on source latency and model throughput. No benchmark or test pass is claimed.
+For a local test, follow the [recorded single-input workflow](docs/benchmarks/README.md). Multi-user testing is deferred. The 2–4 second latency goal has not been verified end to end.
+
+Use the final-only setting to hide drafts. For HLS.js, append `?buffer=30`, `?buffer=60` or `?buffer=120` to request a live-edge distance in seconds. This requires a long enough upstream playlist, aligned timestamps and sufficient caption history. Native HLS may ignore this. The default keeps the player's timing. Changing playback delay does not change model context.
 
 ## Single-host deployment
 

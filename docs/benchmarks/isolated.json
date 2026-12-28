@@ -1,0 +1,686 @@
+[
+  {
+    "file": "40-87.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 48,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 48,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "549-26.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 10,
+      "char_edits": 0,
+      "chars": 68,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 10,
+      "char_edits": 0,
+      "chars": 68,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "74-83.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 7,
+      "char_edits": 3,
+      "chars": 32,
+      "wer": 0.28571,
+      "cer": 0.09375
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 7,
+      "char_edits": 1,
+      "chars": 32,
+      "wer": 0.14286,
+      "cer": 0.03125
+    }
+  },
+  {
+    "file": "475-119.wav",
+    "pre": {
+      "word_edits": 4,
+      "words": 16,
+      "char_edits": 6,
+      "chars": 90,
+      "wer": 0.25,
+      "cer": 0.06667
+    },
+    "post": {
+      "word_edits": 4,
+      "words": 16,
+      "char_edits": 3,
+      "chars": 90,
+      "wer": 0.25,
+      "cer": 0.03333
+    }
+  },
+  {
+    "file": "77-49.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 17,
+      "char_edits": 2,
+      "chars": 91,
+      "wer": 0.11765,
+      "cer": 0.02198
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 17,
+      "char_edits": 2,
+      "chars": 91,
+      "wer": 0.11765,
+      "cer": 0.02198
+    }
+  },
+  {
+    "file": "564-56.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 42,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 42,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "37-72.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 15,
+      "char_edits": 1,
+      "chars": 71,
+      "wer": 0.06667,
+      "cer": 0.01408
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 15,
+      "char_edits": 1,
+      "chars": 71,
+      "wer": 0.06667,
+      "cer": 0.01408
+    }
+  },
+  {
+    "file": "217-142.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 5,
+      "char_edits": 1,
+      "chars": 28,
+      "wer": 0.2,
+      "cer": 0.03571
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 5,
+      "char_edits": 1,
+      "chars": 28,
+      "wer": 0.2,
+      "cer": 0.03571
+    }
+  },
+  {
+    "file": "9-50.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 10,
+      "char_edits": 1,
+      "chars": 50,
+      "wer": 0.1,
+      "cer": 0.02
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 10,
+      "char_edits": 1,
+      "chars": 50,
+      "wer": 0.1,
+      "cer": 0.02
+    }
+  },
+  {
+    "file": "169-9.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 14,
+      "char_edits": 0,
+      "chars": 72,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 14,
+      "char_edits": 0,
+      "chars": 72,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "321-60.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 7,
+      "char_edits": 0,
+      "chars": 33,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 7,
+      "char_edits": 0,
+      "chars": 33,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "517-56.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 4,
+      "char_edits": 1,
+      "chars": 27,
+      "wer": 0.5,
+      "cer": 0.03704
+    },
+    "post": {
+      "word_edits": 3,
+      "words": 4,
+      "char_edits": 4,
+      "chars": 27,
+      "wer": 0.75,
+      "cer": 0.14815
+    }
+  },
+  {
+    "file": "479-139.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 3,
+      "char_edits": 1,
+      "chars": 17,
+      "wer": 0.33333,
+      "cer": 0.05882
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 3,
+      "char_edits": 3,
+      "chars": 17,
+      "wer": 0.66667,
+      "cer": 0.17647
+    }
+  },
+  {
+    "file": "48-76.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 26,
+      "char_edits": 1,
+      "chars": 129,
+      "wer": 0.07692,
+      "cer": 0.00775
+    },
+    "post": {
+      "word_edits": 3,
+      "words": 26,
+      "char_edits": 6,
+      "chars": 129,
+      "wer": 0.11538,
+      "cer": 0.04651
+    }
+  },
+  {
+    "file": "279-68.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 43,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 43,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "379-46.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 15,
+      "char_edits": 0,
+      "chars": 75,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 15,
+      "char_edits": 0,
+      "chars": 75,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "434-84.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 12,
+      "char_edits": 1,
+      "chars": 57,
+      "wer": 0.16667,
+      "cer": 0.01754
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 12,
+      "char_edits": 1,
+      "chars": 57,
+      "wer": 0.16667,
+      "cer": 0.01754
+    }
+  },
+  {
+    "file": "379-92.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 10,
+      "char_edits": 5,
+      "chars": 45,
+      "wer": 0.2,
+      "cer": 0.11111
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 10,
+      "char_edits": 8,
+      "chars": 45,
+      "wer": 0.2,
+      "cer": 0.17778
+    }
+  },
+  {
+    "file": "332-166.wav",
+    "pre": {
+      "word_edits": 3,
+      "words": 13,
+      "char_edits": 2,
+      "chars": 68,
+      "wer": 0.23077,
+      "cer": 0.02941
+    },
+    "post": {
+      "word_edits": 3,
+      "words": 13,
+      "char_edits": 2,
+      "chars": 68,
+      "wer": 0.23077,
+      "cer": 0.02941
+    }
+  },
+  {
+    "file": "212-58.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 9,
+      "char_edits": 4,
+      "chars": 51,
+      "wer": 0.11111,
+      "cer": 0.07843
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 9,
+      "char_edits": 5,
+      "chars": 51,
+      "wer": 0.11111,
+      "cer": 0.09804
+    }
+  },
+  {
+    "file": "52-182.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 12,
+      "char_edits": 1,
+      "chars": 71,
+      "wer": 0.08333,
+      "cer": 0.01408
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 12,
+      "char_edits": 1,
+      "chars": 71,
+      "wer": 0.08333,
+      "cer": 0.01408
+    }
+  },
+  {
+    "file": "231-30.wav",
+    "pre": {
+      "word_edits": 2,
+      "words": 8,
+      "char_edits": 2,
+      "chars": 33,
+      "wer": 0.25,
+      "cer": 0.06061
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 8,
+      "char_edits": 2,
+      "chars": 33,
+      "wer": 0.25,
+      "cer": 0.06061
+    }
+  },
+  {
+    "file": "122-36.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 13,
+      "char_edits": 0,
+      "chars": 66,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 13,
+      "char_edits": 0,
+      "chars": 66,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "303-76.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 11,
+      "char_edits": 0,
+      "chars": 48,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 11,
+      "char_edits": 0,
+      "chars": 48,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "532-151.wav",
+    "pre": {
+      "word_edits": 3,
+      "words": 6,
+      "char_edits": 8,
+      "chars": 31,
+      "wer": 0.5,
+      "cer": 0.25806
+    },
+    "post": {
+      "word_edits": 3,
+      "words": 6,
+      "char_edits": 3,
+      "chars": 31,
+      "wer": 0.5,
+      "cer": 0.09677
+    }
+  },
+  {
+    "file": "185-17.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 7,
+      "char_edits": 4,
+      "chars": 30,
+      "wer": 0.14286,
+      "cer": 0.13333
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 7,
+      "char_edits": 0,
+      "chars": 30,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "302-67.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 43,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 9,
+      "char_edits": 0,
+      "chars": 43,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "313-102.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 4,
+      "char_edits": 0,
+      "chars": 20,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 4,
+      "char_edits": 3,
+      "chars": 20,
+      "wer": 0.25,
+      "cer": 0.15
+    }
+  },
+  {
+    "file": "114-27.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 6,
+      "char_edits": 0,
+      "chars": 47,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 6,
+      "char_edits": 3,
+      "chars": 47,
+      "wer": 0.16667,
+      "cer": 0.06383
+    }
+  },
+  {
+    "file": "335-14.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 7,
+      "char_edits": 2,
+      "chars": 34,
+      "wer": 0.14286,
+      "cer": 0.05882
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 7,
+      "char_edits": 2,
+      "chars": 34,
+      "wer": 0.14286,
+      "cer": 0.05882
+    }
+  },
+  {
+    "file": "203-68.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 5,
+      "char_edits": 3,
+      "chars": 35,
+      "wer": 0.2,
+      "cer": 0.08571
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 5,
+      "char_edits": 3,
+      "chars": 35,
+      "wer": 0.2,
+      "cer": 0.08571
+    }
+  },
+  {
+    "file": "476-48.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 11,
+      "char_edits": 0,
+      "chars": 53,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 0,
+      "words": 11,
+      "char_edits": 0,
+      "chars": 53,
+      "wer": 0.0,
+      "cer": 0.0
+    }
+  },
+  {
+    "file": "95-95.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 10,
+      "char_edits": 1,
+      "chars": 62,
+      "wer": 0.1,
+      "cer": 0.01613
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 10,
+      "char_edits": 1,
+      "chars": 62,
+      "wer": 0.1,
+      "cer": 0.01613
+    }
+  },
+  {
+    "file": "26-46.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 6,
+      "char_edits": 1,
+      "chars": 29,
+      "wer": 0.16667,
+      "cer": 0.03448
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 6,
+      "char_edits": 1,
+      "chars": 29,
+      "wer": 0.16667,
+      "cer": 0.03448
+    }
+  },
+  {
+    "file": "36-24.wav",
+    "pre": {
+      "word_edits": 1,
+      "words": 12,
+      "char_edits": 1,
+      "chars": 63,
+      "wer": 0.08333,
+      "cer": 0.01587
+    },
+    "post": {
+      "word_edits": 2,
+      "words": 12,
+      "char_edits": 4,
+      "chars": 63,
+      "wer": 0.16667,
+      "cer": 0.06349
+    }
+  },
+  {
+    "file": "408-65.wav",
+    "pre": {
+      "word_edits": 0,
+      "words": 7,
+      "char_edits": 0,
+      "chars": 40,
+      "wer": 0.0,
+      "cer": 0.0
+    },
+    "post": {
+      "word_edits": 1,
+      "words": 7,
+      "char_edits": 3,
+      "chars": 40,
+      "wer": 0.14286,
+      "cer": 0.075
+    }
+  }
+]

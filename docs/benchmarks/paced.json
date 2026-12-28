@@ -1,0 +1,32 @@
+{
+  "load_ms": 211.0,
+  "first_ms": 251.0,
+  "elapsed_s": 60.399,
+  "input_s": 60.0,
+  "frames": 600.0,
+  "skipped": 0.0,
+  "mean_pending": 0.352,
+  "peak_pending": 7.0,
+  "partial": 146.0,
+  "finals": 16.0,
+  "compute_s": 38.268,
+  "events": 162,
+  "unique_finals": 16,
+  "epochs": 1,
+  "partial_lag": {
+    "median_ms": 96.0,
+    "p95_ms": 329
+  },
+  "final_lag": {
+    "median_ms": 3851.0,
+    "p95_ms": 16302
+  },
+  "ready_at_0s": 0,
+  "ready_at_5s": 4,
+  "ready_at_10s": 11,
+  "ready_at_15s": 13,
+  "ready_at_20s": 15,
+  "ready_at_30s": 16,
+  "ready_at_60s": 16,
+  "ready_at_120s": 16
+}
