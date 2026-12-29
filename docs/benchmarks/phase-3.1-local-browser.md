@@ -111,3 +111,20 @@ The local Git directory has an unborn main, no remote and no tracked files. The 
 No full backend build, application startup, browser playback, WebSocket upgrade or live caption synchronization was verified in this attempt. No screenshots were captured. The 30-minute application soak has not started. CPU, RSS, browser metrics, synchronization error and memory growth remain unmeasured. The earlier recorded-input results above remain separate from end-to-end results.
 
 Use the supported local Codex permission controls to allow the required network and loopback operations, or start a local session that permits them. Then generate the lockfiles, build and test the real application, and follow the recorded-mode procedure above with one viewer. Confirm 30-second and 60-second playback delays before choosing a default. Start the soak only after successful playback with real captions.
+
+### Native launch preparation · 29 December 2026
+
+Compared all 65 GitHub blobs at 2b1d441e255f7aae6320795bf387fd5a358a97b3ad6aaad68d9c89d819e758a8 against the Mac working directory using Git SHA-256 blob IDs. Only the two Rust files and browser module named above differed. The local Git metadata uses SHA-1, has no commits or remotes and is read-only in this session. No origin, checkout or history changes were made.
+
+The Mac app contains a working bundled CLI even though the bare command was absent from PATH. The bundled entry point reported version 0.180.0-alpha.5.1. Its help lists workspace-write and on-request for new sessions. It cannot change the active parent process policy. The session does not allow sandbox approval requests, and controlling ChatGPT settings through the UI was denied. No system protections or permission settings were changed.
+
+A local-only launcher for the unmerged ManaTTS code passed Bash syntax checking and its file-only preflight, including both model checksums. The native run requires a user-started Terminal on this Mac with ordinary DNS, HTTPS and loopback access. The launcher is intentionally absent from a clean checkout pending native execution.
+
+```bash
+bash -n scripts/start-mac.command
+bash scripts/start-mac.command --check-files
+# Pending native launch from the original Mac workspace
+bash scripts/start-mac.command
+```
+
+The launcher is designed to build the declared dependency versions, serve the UI from an isolated output directory and open one Chrome tab after HTTP checks. The status log is a diagnostic trace. It does not time visible captions or establish a successful 30-minute run. No new browser or application measurements are claimed.
