@@ -3,7 +3,7 @@ use crate::{
     asr::{self, Recognizer},
     registry::Channel,
 };
-pub use input::RECORDING;
+pub use input::{LOCAL_TV, RECORDING};
 use std::{
     path::PathBuf,
     process::Stdio,
@@ -123,6 +123,13 @@ fn replayed(previous: Option<(u64, i64)>, frame: &Frame) -> bool {
         source != frame.source && (N as i64..=30 * 16_000).contains(&behind)
     })
 }
+fn queue_limits(ch: &Channel) -> (usize, u64) {
+    match ch.spec.playback.as_deref() {
+        Some(LOCAL_TV) => (100, 10_000),
+        Some(RECORDING) => (50, 5_000),
+        _ => (8, 850),
+    }
+}
 fn decode(
     ch: Arc<Channel>,
     dir: PathBuf,
@@ -139,11 +146,7 @@ fn decode(
     let mut epoch = 0;
     // The local delayed player can absorb inference bursts. Dropping a late
     // frame resets the recognizer and clears the viewer's buffered history.
-    let max_wait_ms = if ch.spec.playback.as_deref() == Some(RECORDING) {
-        5_000
-    } else {
-        850
-    };
+    let (_, max_wait_ms) = queue_limits(&ch);
     while let Some(frame) = rx.blocking_recv() {
         let wait = frame.queued.elapsed().as_millis() as u64;
         if replayed(previous, &frame) {
@@ -156,7 +159,10 @@ fn decode(
             continue;
         }
         if previous.is_none_or(|(src, pts): (u64, i64)| {
-            src != frame.source || pts.abs_diff(frame.pts) > 800
+            // A replaced local FFmpeg process can resume exactly where it
+            // stopped. Keep the pending audio when timestamps are contiguous.
+            (src != frame.source && ch.spec.playback.as_deref() != Some(LOCAL_TV))
+                || pts.abs_diff(frame.pts) > 800
         }) {
             if epoch > 0 {
                 engine = asr::Persian::new(&model)?;
@@ -201,11 +207,7 @@ pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) 
     let mut failures = 0;
     while !stop.is_cancelled() {
         ch.metrics().phase = "loading";
-        let capacity = if ch.spec.playback.as_deref() == Some(RECORDING) {
-            50
-        } else {
-            8
-        };
+        let (capacity, _) = queue_limits(&ch);
         let (tx, rx) = mpsc::channel(capacity);
         let (notify, started) = tokio::sync::oneshot::channel();
         let (owner, path) = (ch.clone(), dir.clone());

@@ -2,6 +2,8 @@
 // Only the loopback ManaTTS benchmark constructs a channel with this path.
 pub const RECORDING: &str = "/mana/index.m3u8";
 
+pub const LOCAL_TV: &str = "/tv/index.m3u8";
+
 pub fn args(media: &str) -> Vec<&str> {
     let mut args = vec![
         "-nostdin",
@@ -14,6 +16,9 @@ pub fn args(media: &str) -> Vec<&str> {
     let input = if media == RECORDING {
         args.push("file");
         "target/phase31/stream/index.m3u8"
+    } else if media == LOCAL_TV {
+        args.push("file");
+        "target/live/hls/index.m3u8"
     } else {
         args.extend([
             "https,tls,tcp,crypto",
@@ -24,10 +29,20 @@ pub fn args(media: &str) -> Vec<&str> {
         ]);
         media
     };
+    if media == LOCAL_TV {
+        // Six two-second segments. Read the overlap immediately and then
+        // continue at the same four-second distance from the live edge.
+        args.extend([
+            "-live_start_index",
+            "-6",
+            "-re",
+            "-readrate_initial_burst",
+            "8",
+        ]);
+    } else {
+        args.extend(["-live_start_index", "-2", "-re"]);
+    }
     args.extend([
-        "-live_start_index",
-        "-2",
-        "-re",
         "-copyts",
         "-i",
         input,

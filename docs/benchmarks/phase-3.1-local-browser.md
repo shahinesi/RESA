@@ -1,5 +1,56 @@
 # Phase 3.1 · Persian captions in Chrome on Apple M1
 
+## Live TV1 reconnect test · 29 December 2026
+
+**Chrome kept displaying Persian captions through a controlled server restart.** One viewer watched TV1 with final-only enabled and a 30 s buffer target. The WebSocket reconnected in **2.022 s**. A buffered caption appeared **820 ms** after the restart signal, while the socket was still disconnected. [Timing data for all 14 transitions](phase-3.1-tv1-reconnect.csv)
+
+| Measurement | Result |
+| --- | ---: |
+| Restart signal, Mac local time (UTC+03:30) | 11:21:21.408 |
+| First to last of 41 post-restart player samples | 40.126 s |
+| Samples playing with readyState 4 and nonempty text | 41/41 |
+| Finals displayed from the pre-restart queue / new session | 6 / 8 |
+| Displayed lines matching the latest transcript row | 14/14 |
+| Median / maximum display lag from the model timestamp | 98.5 / 299 ms |
+| Transcript rows at first / last sample | 28 / 32 |
+| Dropped video frames during this window | 0 |
+
+One playlist request failed with connection refused 153 ms after the signal. Buffered video continued playing. The first final received from the new session appeared at +18.857 s. The player subsequently logged pauses, seeks and waits outside the measurement window. This short recovery test does not establish uninterrupted viewing over a full program.
+
+### Source and measurement
+
+The Mac ran one [Sepehr TV1](https://sepehrtv.ir/live/tv1) source in headless Chrome and one visible RESA viewer. The local collector passed the playing element's audio and video through MediaRecorder to FFmpeg. It produced 768 × 432 H.264/AAC at 25 fps in a rolling playlist of 36 two-second segments. A separate FFmpeg process supplied PCM to native Persian TinyASR. No station was enabled in the shared channel registry. Rights for redistribution remain unverified. The local collector, session URLs, broadcast media and transcripts are excluded from Git.
+
+The viewer stayed open as Axum was stopped and relaunched against the same rolling source. The CSV measures time from the restart signal to each caption DOM change. The first downloaded video segment had PTS 577.400 s and started 42 s into the initial playlist. Add 535.400 s to the browser media clock to obtain display PTS, then subtract the matching final's start time. The lag includes the configured caption handoff. It measures scheduling against TinyASR timestamps. There was no independently annotated speech reference for broadcast recognition accuracy or word-level synchronization.
+
+### Failures and changes
+
+- Before recovery handling, two gaps of approximately 35 and 34 seconds coincided with ingestion overload and a server restart. The player cleared queued finals when the recognizer session changed.
+- Delayed playback now retains up to 128 cues on a compatible timeline, discards stale drafts and suppresses overlapping replay. Channel selection starts a fresh queue. The visible transcript still holds 32 lines. The recovery patch preserved the earlier phrase splitting, caption handoff and recognizer configuration.
+- In a separate input interruption at 11:20:34, the supervisor restarted FFmpeg after a 1.995 s backoff. The recognizer reset count stayed at one, its initial session. The skipped-frame counter rose by 64 while replaying overlapping audio. This counter includes duplicate frames, so it cannot independently measure lost speech. The local TV reader starts six segments back and reads eight seconds immediately. Long outages can exhaust the retained media or caption queue.
+- The final restart test followed a regression fix for slightly different end timestamps on replay. The first restart trial recovered in 2.484 s. It is excluded from the table above.
+
+### Local verification
+
+With a permitted, continuously updated local TV1 playlist at `target/live/hls/index.m3u8`, run the release binary with `--local-tv` and open one Chrome tab at `http://127.0.0.1:8080/?buffer=30`. Select final-only and allow history to accumulate. Restart only the local server while keeping the source and viewer running. The flag serves the supplied local playlist on loopback. It does not fetch the station on a fresh checkout.
+
+The Mac used the temporary Cargo source configuration described below. A normal checkout can use the pinned Git dependency directly. The release build, formatting check, frontend build, 14 Rust tests and 11 frontend tests passed.
+
+```bash
+cargo fmt --check
+cargo test --locked --all-targets
+cargo build --locked --release --bin resa
+npm --prefix apps/web ci --ignore-scripts --no-audit
+npm --prefix apps/web run build
+apps/web/node_modules/.bin/tsc --target es2022 --strict --skipLibCheck --module commonjs \
+  --outDir target/continuity/js apps/web/timing.ts apps/web/continuity.ts
+RESA_CONTINUITY_JS="$PWD/target/continuity/js/continuity.js" \
+  RESA_TIMING_JS="$PWD/target/continuity/js/timing.js" node --test apps/web/*.test.cjs
+target/release/resa --local-tv
+```
+
+## Earlier 30-minute benchmark · ManaTTS replay
+
 **Completed 29 December 2026, 10:19:02–10:49:03 UTC+03:30.** One local ManaTTS channel, one Chrome viewer, 1,800.699 seconds of continuous observation and 1,800.595 seconds of video progress. All 480 eligible final captions appeared and matched the latest history row. [Minute-by-minute measurements](phase-3.1-minutes.csv)
 
 Use **`?buffer=30` with final-only enabled** for this replay. It preserved every measured final and kept the viewer closer to the live edge. The setting is a target. The median distance to the latest playlist end was **37.68 s** in the long run. Leave broadcast defaults unchanged until an authorized live channel is tested.

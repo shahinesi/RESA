@@ -15,7 +15,7 @@
 
 RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read captions over the picture, or open the transcript to catch a line you missed while the program keeps playing.
 
-**Research preview.** You can explore the player and test recognition with recordings. All eight sample channels are disabled pending source and rights verification. Live playback with captions has yet to be verified end to end.
+**Research preview.** You can explore the player and test recognition with recordings. All eight sample channels are disabled pending source and rights verification. A local TV1 trial verified caption recovery during a short server restart in Chrome.
 
 [Phase 3 · Local HLS measurements and remaining browser checks](docs/benchmarks/phase-3-local-e2e.md)
 

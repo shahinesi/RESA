@@ -1,14 +1,10 @@
-import {ageMs,visibleText,waitingForClock,canAnnounce} from './timing'
+import {CaptionQueue, type Cue} from './continuity'
+import {ageMs,handoffMs,visibleText,waitingForClock,canAnnounce} from './timing'
 type Channel = {
   id: string; name: string; category: string; reference: string
   enabled: boolean; playback?: string; availability: string; authorization: string; compatibility: string
 }
 type Entry = { channel: Channel; live: boolean }
-type Cue = {
-  event_id: string; version: number; channel_id: string; segment_id: number; epoch: number
-  is_final: boolean; text: string; start_ms: number; end_ms: number; sequence: number
-  replay?: boolean; arrival: number
-}
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => el<HTMLInputElement>(id)
 const video = document.querySelector('video')!
@@ -72,9 +68,8 @@ let offset: number | undefined
 let bufferSeconds = 0
 let shortPlaylist = false
 let cues: Cue[] = []
-let epoch = ''
+let queue = new CaptionQueue()
 let connected = false
-let lastSeq = 0
 const normalize = (s:string) => s.replaceAll('ي','ی').replaceAll('ك','ک').replace(/[‌\s]/g,'')
 function label({channel:c,live}:Entry) {
   if (c.playback==='/mana/index.m3u8') return 'بازپخش محلی'
@@ -124,7 +119,7 @@ function state() {
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
 }
-let lastAnnounced = 0
+const announced = new WeakSet<Cue>()
 function render() {
   const delay = Number(input('delay').value)*1000
   const position = video.currentTime*1000
@@ -135,29 +130,26 @@ function render() {
   if (caption.textContent!==text) caption.textContent=text
   // Keep screen reader announcements aligned with the player as well.
   if (!current || !ready) return
-  for (const cue of cues) {
-    if (!canAnnounce(cue,offset) || cue.sequence<=lastAnnounced) continue
-    if (ageMs(cue,position,offset,now,delay)<0) break
+  for (const [i,cue] of cues.entries()) {
+    if (!canAnnounce(cue,offset) || announced.has(cue)) continue
+    if (ageMs(cue,position,offset,now,delay)<(offset===undefined ? 0 : handoffMs(cues,i))) break
     const follow=log.scrollHeight-log.scrollTop-log.clientHeight<45
     const line=document.createElement('p')
     line.textContent=cue.text
     log.append(line)
     if (log.childElementCount>32) log.firstElementChild?.remove()
     if (follow) log.scrollTop=log.scrollHeight
-    lastAnnounced=cue.sequence
+    announced.add(cue)
   }
 }
 video.ontimeupdate=render
 function receive(c:Cue) {
   if (c.version!==1 || c.channel_id!==current?.id) return
-  const key=c.event_id.slice(0,c.event_id.lastIndexOf('-'))+'/'+c.epoch
-  if (key!==epoch) { epoch=key; cues=[]; log.replaceChildren(); lastSeq=0; lastAnnounced=0 }
-  if (c.sequence<=lastSeq) return
-  lastSeq=c.sequence
   c.arrival=performance.now()
-  cues=cues.filter(old=>old.segment_id!==c.segment_id)
-  if (c.text) cues.push(c)
-  if (cues.length>33) cues.shift()
+  const result=queue.accept(c,bufferSeconds>0)
+  if (result==='ignore') return
+  if (result==='reset') log.replaceChildren()
+  cues=queue.items
   render()
 }
 function connect(id:string, gen:number, attempt=0) {
@@ -195,7 +187,7 @@ async function select(c:Channel) {
   el<HTMLButtonElement>('expand').disabled=true
   log.replaceChildren()
   cues=[]
-  epoch=''
+  queue=new CaptionQueue()
   directory()
   el('name').textContent=c.name
   video.setAttribute('aria-label',c.name)

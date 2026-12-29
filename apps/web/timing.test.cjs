@@ -34,3 +34,11 @@ test('delayed playback waits for media timing, live fallback ignores historical 
   assert.equal(canAnnounce({...cue,replay:true},0),true)
   assert.equal(canAnnounce(cue,undefined),true)
 })
+
+test('let the speaker finish before replacing consecutive finals', () => {
+  const next={...cue,start_ms:2250,end_ms:3500,text:'بعدی'}
+  assert.equal(visibleText([cue,next],2450,0,0,0,true),'سلام')
+  assert.equal(visibleText([cue,next],2600,0,0,0,true),'بعدی')
+  assert.equal(visibleText([cue,{...next,start_ms:2700}],2700,0,0,0,true),'بعدی')
+  assert.equal(visibleText([cue,{...next,end_ms:2450}],2350,0,0,0,true),'بعدی')
+})

@@ -9,14 +9,21 @@ fn setting(k: &str, default: &str) -> String {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
-    let recorded = env::args_os().nth(1).is_some_and(|arg| arg == "--mana");
-    let (registry, bind) = if recorded {
+    let mode = env::args().nth(1);
+    let tv = mode.as_deref() == Some("--local-tv");
+    let recorded = mode.as_deref() == Some("--mana");
+    let dir = if tv {
+        "target/live/hls"
+    } else {
+        "target/phase31/stream"
+    };
+    let (registry, bind) = if recorded || tv {
         // Opt-in local benchmark. Never parse recording paths from the public registry.
         anyhow::ensure!(
-            std::path::Path::new("target/phase31/stream/index.m3u8").is_file(),
-            "start scripts/rolling_hls.py first"
+            std::path::Path::new(dir).join("index.m3u8").is_file(),
+            "start the local HLS source first"
         );
-        let spec = registry::Spec {
+        let mut spec = registry::Spec {
             id: "mana".into(),
             name: "گفتار ضبط‌شدهٔ مانا".into(),
             category: "آزمایش محلی".into(),
@@ -29,6 +36,15 @@ async fn main() -> anyhow::Result<()> {
             playback: Some(pipeline::RECORDING.into()),
             evidence: Some("Local CC0 ManaTTS recording only".into()),
         };
+        if tv {
+            spec.id = "tv1".into();
+            spec.name = "شبکه یک".into();
+            spec.category = "پخش زنده".into();
+            spec.reference = "https://sepehrtv.ir/live/tv1".into();
+            spec.playback = Some(pipeline::LOCAL_TV.into());
+            spec.authorization = registry::Status::Unverified;
+            spec.evidence = None;
+        }
         let channels = std::collections::BTreeMap::from([(
             spec.id.clone(),
             Arc::new(registry::Channel::new(spec)),
@@ -53,8 +69,8 @@ async fn main() -> anyhow::Result<()> {
         ));
     }
     let mut app = api::router(registry, stop.clone());
-    if recorded {
-        app = app.nest_service("/mana", ServeDir::new("target/phase31/stream"));
+    if recorded || tv {
+        app = app.nest_service(if tv { "/tv" } else { "/mana" }, ServeDir::new(dir));
     }
     let app = app.fallback_service(ServeDir::new(setting("RESA_WEB", "apps/web/dist")));
     tracing::info!(address=%listener.local_addr()?,"listening");
