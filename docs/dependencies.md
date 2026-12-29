@@ -9,7 +9,7 @@ This is a direct inventory pending locked resolution. It does not certify a dist
 | [FFmpeg](https://ffmpeg.org/legal.html) | External process. Base LGPL 2.1 or later. GPL components and version3 change obligations. Local Homebrew 7.1.1 uses --enable-gpl and --enable-version3. Container uses Debian packages, not the Homebrew binary. Check ffmpeg -L and -buildconf inside each image, retain package copyright files and corresponding source. Reject --enable-nonfree for redistribution. |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn/blob/master/OFL.txt) | 33.0.3, SIL OFL 1.1. Include the copyright and license with the unmodified variable font. |
 | [hls.js](https://github.com/video-dev/hls.js/blob/v1.6.13/LICENSE) | 1.6.13 Apache-2.0. Preserve license, attribution, NOTICE if present and applicable modifications. The web build copies notices. |
-| Vite 7.3.6 and TypeScript 5.9.3 | MIT and Apache-2.0 respectively, build tools. Review bundled runtime helpers and transitive notices. |
+| Vite 7.3.8 and TypeScript 5.9.3 | MIT and Apache-2.0 respectively, build tools. Review bundled runtime helpers and transitive notices. |
 | Rust runtime | Axum, Tokio, tokio-util, tower-http, Serde, serde_json, url, thiserror, anyhow, toml, tracing and tracing-subscriber. See Cargo.toml for features. Verify resolved licenses and native dependencies before redistribution. |
 | Development | tower, tokio-tungstenite, futures-util, proptest, Python standard library. |
 | Images | Node 22.22.0, Rust 1.91.0 and Debian bookworm-slim. Mutable base tags and apt packages must be frozen to reviewed digests/snapshots for releases. |
