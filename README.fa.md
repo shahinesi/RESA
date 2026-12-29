@@ -21,7 +21,7 @@
 
 [گزارش فاز سوم، آزمایش پخش ضبط‌شده و محدودیت‌های مرورگر](docs/benchmarks/phase-3-local-e2e.md)
 
-[گزارش فاز ۳٫۱، اجرای محلی روی مک و موانع اتصال مرورگر](docs/benchmarks/phase-3.1-local-browser.md)
+[گزارش فاز ۳٫۱، آزمون زیرنویس فارسی در کروم روی مک M1](docs/benchmarks/phase-3.1-local-browser.md)
 
 ## اختلاف یا اختلال؟
 

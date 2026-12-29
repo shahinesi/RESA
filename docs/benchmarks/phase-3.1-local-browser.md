@@ -1,4 +1,100 @@
-# Phase 3.1 · Native macOS and browser validation
+# Phase 3.1 · Persian captions in Chrome on Apple M1
+
+**Completed 29 December 2026, 10:19:02–10:49:03 UTC+03:30.** One local ManaTTS channel, one Chrome viewer, 1,800.699 seconds of continuous observation and 1,800.595 seconds of video progress. All 480 eligible final captions appeared and matched the latest history row. [Minute-by-minute measurements](phase-3.1-minutes.csv)
+
+Use **`?buffer=30` with final-only enabled** for this replay. It preserved every measured final and kept the viewer closer to the live edge. The setting is a target. The median distance to the latest playlist end was **37.68 s** in the long run. Leave broadcast defaults unchanged until an authorized live channel is tested.
+
+The source was the [Phase 3 recording](phase-3-local-e2e.md), a 161.68 s Persian speech waveform video looped through a rolling 24-segment H.264/AAC playlist. FFmpeg remuxed the source and a second FFmpeg process supplied mono 16 kHz PCM to native Rust TinyASR. Chrome decoded 640 px wide video with the element muted. No broadcast station, mock transcript, external inference service or additional load was used for the measured run.
+
+## Player evidence
+
+| Setting | Observation | Median distance to playlist end | Eligible finals displayed | Median / p95 display lag | Video drops |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 s | 1,800.699 s | 37.68 s | 480/480 | 100 / 238 ms | 33/45,015 |
+| 60 s | 65.006 s | 60.45 s | 16/16 | 114 / 251 ms | 3/1,624 |
+
+[30-second setting and transcript](phase-3.1-30.png) · [60-second setting and transcript](phase-3.1-60.png)
+
+![Chrome showing the Persian waveform, caption and RTL transcript](phase-3.1-30.png)
+
+- Axum returned 200 for the UI, health, readiness, channel list, status and HLS playlist. Chrome recorded HTTP 101 for each sequential connection. All 854 HTTP responses inside the long measurement window were 200. No console errors, failed requests, playback waits after startup, socket reconnects or sequence gaps occurred in that window.
+- All 1,787 video samples showed active playback, readyState 4, RTL caption direction and final-only enabled. History reached its 32-row limit. The socket delivered 4,003 partial and 476 final events during the window. Already buffered finals can display during the run, and newer ones can be scheduled beyond its end. Snapshot sequence numbers omit superseded drafts.
+- The first nonempty partial appeared **0.971 s** and first final **18.564 s** after starting the rebuilt server. The first processed audio was observed at 0.759 s. Model initialization took 211 ms. These are startup observations from polling status and subtitles roughly every 25 ms, before the delayed viewer joined. They depend on the speech at join time.
+- For synchronization, match each nonempty caption DOM mutation to the nearest received final with identical text. Compare video.currentTime plus the MPEG-TS origin with start_ms. The first fetched video PTS was 9,608.541 s in segment 2401, 64 s into the initial playlist. Across 480 starts, mean lag was 107 ms and maximum 265 ms. Count starts from the first playing sample with text and history through 300 ms before the last video position. This measures scheduling against model timestamps, without independent phonetic annotations or a physical screen latency measurement.
+- Playlist edge estimates sum EXTINF durations through each latest segment and extrapolate the nearest following video sample back to receipt within 1.05 s. The long run had 403 estimates spanning 34.71–39.54 s. The shorter comparison used 10 estimates. Neither measures capture-to-screen delay.
+
+## Resource use
+
+360 samples at approximately five-second intervals. Process CPU uses 100% per logical core. Process memory is RSS in MiB. Growth compares the last 12 samples with the first 12. Chrome includes descendants of the dedicated visible browser. The process sum can count shared pages multiple times and excludes monitoring tools and the Python launcher. System figures include all other Mac activity and use whole-machine CPU and top's used memory.
+
+| Component | Mean / peak CPU % | Mean / peak MiB | Change MiB |
+| --- | ---: | ---: | ---: |
+| Rust including ASR | 63.95 / 92.5 | 109.62 / 188.83 | −7.27 |
+| FFmpeg ingestion | 0.40 / 0.8 | 5.37 / 5.97 | −0.21 |
+| FFmpeg rolling source | 0.29 / 1.3 | 6.36 / 10.31 | −1.62 |
+| Chrome | 6.42 / 62.8 | 306.90 / 601.08 | −144.01 |
+| Application process sum | 71.05 / 126.0 | 428.25 / 749.36 | −153.10 |
+| Whole Mac | 40.86 / 99.28 | 7,513.62 / 7,568 | +10.08 |
+
+Inference RTF **0.688** from counter deltas over 1,796.9 s of processed audio. Mean sampled queue depth 1.30 frames, p95 4, sampled maximum 22 of 50. Queue wait p95 183 ms, sampled maximum 1,050 ms. All status samples reported one client. Audio skips, resets and reconnects increased by zero. Lifetime counters including the interrupted run stayed at 18, 11 and 5 respectively. Drops are video playback quality counter differences. RSS decreased overall, which cannot rule out a slower leak.
+
+## Execution and reproduction
+
+The shell ran under ChatGPT's bundled Codex on macOS 27.2.1 arm64, Apple M1, 8 GiB. GitHub DNS resolved, HTTPS returned 200 from GitHub, index.crates.io and registry.npmjs.org, and IPv4 and IPv6 loopback listeners succeeded. No permission, firewall or CLI changes were necessary. Rust/Cargo 1.91.0, FFmpeg 7.1.1, Python 3.12.4, Node 22.23.3, npm 10.9.9, Vite 7.3.6 and Chrome 159.0.8154.113.
+
+The original Git metadata was empty SHA-1. Compared GitHub blob IDs against main 753057d, two commits after a2544fb. Backed up metadata and local work, configured SHA-256 for the empty repository, fetched the verified shahinesi/RESA origin, then populated only the index and branch reference. Preserved local edits in src/main.rs, src/pipeline.rs and apps/web/main.ts and the local launcher.
+
+The full TinyASR Git fetch included unrelated model assets and was stopped. The previous source cache differed from upstream. For this build, fetched the 25 package files from the pinned revision, verified Git blob IDs against its recursive GitHub tree, and used a temporary Cargo directory source replacement. Seeded the lock with the pinned Git package and let Cargo resolve the remainder. The committed lock retains the upstream Git URL and revision. The local source override and benchmark collectors remain under ignored target/validation. On a clean machine with normal Git access omit the two Cargo --config arguments to use the declared upstream source. The model hashes verified against the historical table below.
+
+```bash
+bash scripts/start-mac.command --check-files  # original Mac only
+npm --prefix apps/web install --package-lock-only --ignore-scripts --no-audit
+npm --prefix apps/web ci --ignore-scripts --no-audit
+npm --prefix apps/web run build
+apps/web/node_modules/.bin/tsc --target es2022 --strict --skipLibCheck --module commonjs --outDir target/validation/timing apps/web/timing.ts
+RESA_TIMING_JS="$PWD/target/validation/timing/timing.js" node --test apps/web/timing.test.cjs
+cargo fmt --check
+cargo --config target/validation/source.toml build --locked --release --bin resa --example recorded
+cargo --config target/validation/source.toml test --locked --all-targets
+```
+
+12 Rust tests and five browser timing unit tests passed. Vite warned about the 521 kB HLS chunk. With the local model files and Phase 3 VOD available, use separate terminals, a fresh stream directory and only one viewer. Wait for two complete segments before launching Axum and allow about 90 seconds of history before joining.
+
+```bash
+python3 scripts/rolling_hls.py target/phase31/stream
+target/release/resa --mana
+curl -fsS http://127.0.0.1:8080/api/v1/ready
+curl -fsS http://127.0.0.1:8080/api/v1/channels/mana/status
+```
+
+The Mac-only startup collector wrapped the same release command. The visible Chrome collector used playwright-core 1.66.1, Chrome network events, a MutationObserver and getVideoPlaybackQuality. It selected final-only in settings. The resource collector used ps, top and the status API. These are the local commands with run-specific PIDs. To view manually instead, open http://127.0.0.1:8080/?buffer=30 in Chrome and select «فقط متن نهایی را نشان بده».
+
+```bash
+npm --prefix target/validation install --no-audit --ignore-scripts playwright-core
+python3 target/validation/start.py
+echo 60-check >target/validation/command
+node target/validation/browser.cjs
+# Later, in the same tab for the initial comparison
+echo 30-soak >target/validation/command
+# After the interrupted browser closed, start a fresh measurement
+echo 30-ac >target/validation/command
+node target/validation/browser.cjs
+caffeinate -i -t 1900 python3 target/validation/resources.py 40731 38997 66615
+python3 target/validation/analyze.py 30-ac
+python3 target/validation/minutes.py
+```
+
+## Failures and limits
+
+During the first build under load, three late audio frames caused recognizer resets and lost history. The local recording now permits 50 queued 100 ms frames and a 5 s wait. The HTTPS path keeps its eight frames and 850 ms threshold. An inline icon fixed the initial favicon 404.
+
+The first long attempt was discarded. macOS logged clamshell sleep at 07:49:28 and wake at 08:11:08. A 635.5 s sample gap, source retries, an expired segment 404 and a transient two-client status were observed. No concurrent viewer test was launched. After the browser closed and clients returned to zero, a new single viewer ran on AC power. The successful interval excludes all earlier samples. The setup tests local replay only. Broadcast authorization, live network behavior, recognition accuracy on TV and screen-reader behavior remain unverified.
+
+---
+
+## Historical attempts before native execution
+
+The following earlier notes are preserved as recorded. Their startup blockers and pending checks have been superseded by the measurements above.
 
 **Blocked before server startup.** Full application observation time was **0 of 1,800 seconds**. No working browser URL, screenshot, WebSocket exchange or end-to-end performance measurement is available. The results below describe a separate recorded-input test.
 

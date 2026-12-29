@@ -19,7 +19,7 @@ RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read capt
 
 [Phase 3 · Local HLS measurements and remaining browser checks](docs/benchmarks/phase-3-local-e2e.md)
 
-[Phase 3.1 · Mac execution and browser blockers](docs/benchmarks/phase-3.1-local-browser.md)
+[Phase 3.1 · Persian captions in Chrome on Apple M1](docs/benchmarks/phase-3.1-local-browser.md)
 
 ## One word changes the sentence
 

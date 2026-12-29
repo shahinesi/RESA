@@ -1,6 +1,6 @@
 # Local validation · Persian recordings · 28–29 December 2026
 
-**Recommendation:** Keep native streaming with its existing full-context revisions. For a quality-first trial on an authorized HLS source with a long enough playlist, try final-only display with `?buffer=30`. Longer inference windows did not consistently reduce errors. This is a candidate for a player test. No playback delay was verified in a browser.
+**Recommendation:** Keep native streaming with its existing full-context revisions. For a quality-first trial on an authorized HLS source with a long enough playlist, try final-only display with `?buffer=30`. Longer inference windows did not consistently reduce errors. See [Phase 3.1](phase-3.1-local-browser.md) for measured delays on a rolling local recording in Chrome.
 
 ## Scope and evidence
 
