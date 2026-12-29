@@ -3,7 +3,8 @@ WORKDIR /code/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY apps/web/*.ts apps/web/*.mjs apps/web/index.html apps/web/style.css apps/web/tsconfig.json apps/web/vite.config.js ./
-COPY ["Tehran Blue Hour with Milad Tower.png", "/code/"]
+COPY apps/web/worker.js ./
+COPY apps/web/public/ ./public/
 RUN npm run build
 
 FROM rust:1.91.0-bookworm AS server

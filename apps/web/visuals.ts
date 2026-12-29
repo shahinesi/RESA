@@ -1,4 +1,14 @@
 const paths = {
+  home:'M3 10 12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
+  heart:'M12 21 3 12C-2 5 7 0 12 6C17 0 26 5 21 12Z',
+  arrow:'M20 12H4M11 5l-7 7 7 7',
+  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
+  clock:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2',
+  radio:'M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0M6 6a9 9 0 0 0 0 12M18 6a9 9 0 0 1 0 12',
+  captions:'M5 5h14q3 0 3 3v9q0 3-3 3H5q-3 0-3-3V8q0-3 3-3M6 11h2m4 0h6M6 15h6m4 0h2',
+  check:'M4 13l5 5L20 6',
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+
   play:'M6 4l13 8-13 8Z',pause:'M7 4h3v16H7zM15 4h3v16h-3z',
   sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8m3-11q7 7 0 14',
   muted:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6',
@@ -23,19 +33,4 @@ const paths = {
 }
 export function icon(name:keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play','pause'].includes(name)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
-}
-const art:Record<string,[string,keyof typeof paths]>={
-  'demo-a':['#09685f','wave'],'demo-b':['#584986','wave'],news:['#264e89','globe'],
-  amoozesh:['#87532a','book'],sport:['#236041','ball'],mostanad:['#365e62','peaks'],
-  pooya:['#8c4166','star'],'ifilm-fa':['#743a45','film'],tehran:['#215777','peaks'],
-  tv1:['#254380','tv'],tv2:['#654376','tv'],tv3:['#994422','tv']
-}
-export function artwork(id:string) {
-  const [color,glyph]=art[id]??['#25636e','tv']
-  const panel=document.createElement('span')
-  panel.className='art'
-  panel.setAttribute('aria-hidden','true')
-  panel.style.setProperty('--tone',color)
-  panel.innerHTML=icon(glyph)
-  return panel
 }
