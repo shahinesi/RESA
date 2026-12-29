@@ -2,7 +2,7 @@ FROM node:22.22.0-bookworm-slim AS web
 WORKDIR /code/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY apps/web/ ./
+COPY apps/web/*.ts apps/web/*.mjs apps/web/index.html apps/web/style.css apps/web/tsconfig.json apps/web/vite.config.js ./
 COPY ["Tehran Blue Hour with Milad Tower.png", "/code/"]
 RUN npm run build
 
