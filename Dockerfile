@@ -1,8 +1,9 @@
 FROM node:22.22.0-bookworm-slim AS web
-WORKDIR /web
+WORKDIR /code/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY apps/web/ ./
+COPY ["Tehran Blue Hour with Milad Tower.png", "/code/"]
 RUN npm run build
 
 FROM rust:1.91.0-bookworm AS server
@@ -16,8 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certi
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /code/target/release/resa /usr/local/bin/resa
-COPY --from=web /web/dist /app/public
-COPY configs/channels.example.toml /app/configs/channels.example.toml
+COPY --from=web /code/apps/web/dist /app/public
+COPY configs/catalog.toml /app/configs/catalog.toml
 COPY LICENSE /app/LICENSE
 ENV RESA_BIND=0.0.0.0:8080 RESA_WEB=/app/public RESA_MODELS=/models
 USER 65532:65532

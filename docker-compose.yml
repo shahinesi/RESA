@@ -1,13 +1,26 @@
+name: resa
 services:
   resa:
+    image: ${RESA_IMAGE:-resa:staging}
     build: .
     ports:
       - "127.0.0.1:${RESA_PORT:-8080}:8080"
     environment:
       RESA_CONFIG: /config/channels.toml
+      RESA_MAX_ACTIVE_CHANNELS: ${RESA_MAX_ACTIVE_CHANNELS:-1}
     volumes:
-      - ${RESA_CHANNELS:-./configs/channels.example.toml}:/config/channels.toml:ro
-      - ${RESA_WEIGHTS:-./models}:/models:ro
+      - type: bind
+        source: ${RESA_CHANNELS:-./configs/catalog.toml}
+        target: /config/channels.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RESA_WEIGHTS:-./models}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
     read_only: true
     init: true
     tmpfs:
@@ -15,5 +28,13 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: ${RESA_MEMORY:-2g}
+    cpus: ${RESA_CPUS:-2}
     stop_grace_period: 30s
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -3,13 +3,17 @@
 !Cargo.lock
 !LICENSE
 !src/
-!src/**
+!src/**/*.rs
 !configs/
-!configs/channels.example.toml
+!configs/catalog.toml
+!Tehran Blue Hour with Milad Tower.png
 !apps/
 !apps/web/
-!apps/web/**
-apps/web/node_modules
-apps/web/dist
-apps/web/.env*
-apps/web/.npmrc
+!apps/web/package.json
+!apps/web/package-lock.json
+!apps/web/tsconfig.json
+!apps/web/*.ts
+!apps/web/*.mjs
+!apps/web/vite.config.js
+!apps/web/index.html
+!apps/web/style.css
