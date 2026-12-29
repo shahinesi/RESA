@@ -17,6 +17,14 @@ RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read capt
 
 **Research preview.** You can explore the player and test recognition with recordings. The ten official directory entries require verified playback sources and rights before activation. A local TV1 trial verified caption recovery during a short server restart in Chrome.
 
+## Watch a local sample
+
+The Persian home screen has immediate search, categories, day and night themes and a link back to the last watched channel. In the player, press K to pause, M to mute, C to toggle captions and F for fullscreen. Use the settings preview to adjust subtitle appearance and final-only mode.
+
+After the [local build and model setup](docs/guide.md#local-setup), run `scripts/film-demo.sh` and open [RESA](http://127.0.0.1:8080/). The optional script downloads a [licensed Wikitongues recording](docs/channel-sources.md) and prepares rolling HLS on loopback. It requires curl, a POSIX shell and FFmpeg with libx264. The video repeats and local TinyASR generates the captions. Stop with Ctrl+C. The private output is retained under target/product.
+
+[Acceptance results](docs/benchmarks/product.md) · [Staging and rollback](docs/staging.md) · [Delivery checklist](docs/execution.md)
+
 [Phase 3 · Local HLS measurements and remaining browser checks](docs/benchmarks/phase-3-local-e2e.md)
 
 [Phase 3.1 · Persian captions in Chrome on Apple M1](docs/benchmarks/phase-3.1-local-browser.md)
