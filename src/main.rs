@@ -10,7 +10,8 @@ fn setting(k: &str, default: &str) -> String {
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
     let mode = env::args().nth(1);
-    let demo = mode.as_deref() == Some("--local-demo");
+    let film = mode.as_deref() == Some("--local-film");
+    let demo = film || mode.as_deref() == Some("--local-demo");
     let tv = mode.as_deref() == Some("--local-tv");
     let recorded = mode.as_deref() == Some("--mana");
     let dir = if tv {
@@ -25,7 +26,14 @@ async fn main() -> anyhow::Result<()> {
     let (registry, bind) = if demo {
         let mut channels = (*catalog()?).clone();
         for (id, name, playback) in pipeline::DEMO_CHANNELS {
-            let spec = registry::Spec {
+            let is_film = film && id == "demo-a";
+            if film
+                && !is_film
+                && !std::path::Path::new("target/phase4/media/demo-b/index.m3u8").is_file()
+            {
+                continue;
+            }
+            let mut spec = registry::Spec {
                 source: None,
                 id: id.into(),
                 name: name.into(),
@@ -39,6 +47,12 @@ async fn main() -> anyhow::Result<()> {
                 playback: Some(playback.into()),
                 evidence: Some("CC0 ManaTTS local fixture".into()),
             };
+            if is_film {
+                spec.name = "دانیال از زبان فارسی می‌گوید".into();
+                spec.reference = "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Daniel_speaking_Farsi.webm".into();
+                spec.playback = Some(pipeline::FILM.into());
+                spec.evidence = Some("Wikitongues / Tushar Rakheja, CC BY-SA 4.0".into());
+            }
             channels.insert(id.into(), Arc::new(registry::Channel::new(spec)));
         }
         (Arc::new(channels), "127.0.0.1:8080".to_owned())
@@ -103,6 +117,10 @@ async fn main() -> anyhow::Result<()> {
     }
     if demo {
         for (id, _, _) in pipeline::DEMO_CHANNELS {
+            if film && id == "demo-a" {
+                app = app.nest_service("/demo/film", ServeDir::new("target/product/daniel"));
+                continue;
+            }
             app = app.nest_service(
                 &format!("/demo/{id}"),
                 ServeDir::new(format!("target/phase4/media/{id}")),

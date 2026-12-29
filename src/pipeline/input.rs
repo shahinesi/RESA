@@ -2,6 +2,8 @@
 // Only the loopback ManaTTS benchmark constructs a channel with this path.
 pub const RECORDING: &str = "/mana/index.m3u8";
 
+pub const FILM: &str = "/demo/film/index.m3u8";
+
 pub const LOCAL_TV: &str = "/tv/index.m3u8";
 
 pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
@@ -28,6 +30,9 @@ pub fn args(media: &str) -> Vec<&str> {
     let input = if media == RECORDING {
         args.push("file");
         "target/phase31/stream/index.m3u8"
+    } else if media == FILM {
+        args.push("file");
+        "target/product/daniel/index.m3u8"
     } else if media == LOCAL_TV {
         args.push("file");
         "target/live/hls/index.m3u8"

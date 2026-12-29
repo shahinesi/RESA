@@ -83,3 +83,28 @@ async fn socket_replays_then_streams() {
     second.close(None).await.unwrap();
     server.abort();
 }
+
+#[tokio::test]
+async fn stale_audio_degrades_a_running_channel() {
+    let registry = sample();
+    let channel = registry["tv1"].clone();
+    let app = api::router(registry, CancellationToken::new());
+    for (age, expected) in [(0, "live"), (6000, "degraded")] {
+        {
+            let mut stats = channel.metrics();
+            stats.phase = "live";
+            stats.ffmpeg_pid = Some(1);
+            stats.last_input_unix_ms = resa::pipeline::now_ms() - age;
+            stats.last_frame_unix_ms = resa::pipeline::now_ms();
+        }
+        let request = Request::builder()
+            .uri("/api/v1/channels/tv1/status")
+            .body(Body::empty())
+            .unwrap();
+        let reply = app.clone().oneshot(request).await.unwrap();
+        let bytes = axum::body::to_bytes(reply.into_body(), 8192).await.unwrap();
+        let status: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(status["state"], expected);
+        assert!(status["metrics"].get("recovery_started").is_none());
+    }
+}

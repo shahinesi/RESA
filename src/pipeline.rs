@@ -3,7 +3,7 @@ use crate::{
     asr::{self, Recognizer},
     registry::Channel,
 };
-pub use input::{DEMO_CHANNELS, LOCAL_TV, RECORDING};
+pub use input::{DEMO_CHANNELS, FILM, LOCAL_TV, RECORDING};
 use std::{
     path::PathBuf,
     process::Stdio,
@@ -67,6 +67,10 @@ fn observe_hls(line: &str, ch: &Channel) {
     }
 }
 
+fn fresh(modified: SystemTime, now: SystemTime) -> bool {
+    now.duration_since(modified).unwrap_or_default() < Duration::from_secs(30)
+}
+
 async fn ingest(
     ch: &Channel,
     source: u64,
@@ -78,20 +82,35 @@ async fn ingest(
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
+    let args = input::args(media);
+    // A stopped local producer can leave a perfectly readable old playlist.
+    if media.starts_with('/') && media != RECORDING {
+        let path = args
+            .windows(2)
+            .find(|a| a[0] == "-i")
+            .map(|a| a[1])
+            .ok_or_else(|| anyhow::anyhow!("missing local input"))?;
+        anyhow::ensure!(
+            fresh(std::fs::metadata(path)?.modified()?, SystemTime::now()),
+            "stale playlist"
+        );
+    }
     let mut child = Command::new("ffmpeg")
-        .args(input::args(media))
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()?;
     ch.metrics().ffmpeg_pid = child.id();
+    tracing::info!(channel=%ch.spec.id, pid=?child.id(), source, "ingest started");
     let mut audio = child.stdout.take().unwrap();
     let mut log = BufReader::new(child.stderr.take().unwrap());
     let mut bytes = [0u8; N * 4];
     let mut line = Vec::with_capacity(512);
     let connecting = Instant::now();
     let mut first = true;
+    let mut progress = Instant::now();
     let pump = async {
         loop {
             let read = async {
@@ -112,10 +131,15 @@ async fn ingest(
             {
                 let mut stats = ch.metrics();
                 if stats.last_input_pts != Some(pts) {
+                    progress = Instant::now();
                     stats.last_input_unix_ms = now_ms();
                     stats.last_input_pts = Some(pts);
                 }
             }
+            anyhow::ensure!(
+                progress.elapsed() < Duration::from_secs(15),
+                "stalled media clock"
+            );
             if first {
                 ch.metrics().ingest_ms = connecting.elapsed().as_millis() as u64;
                 first = false;
@@ -132,7 +156,8 @@ async fn ingest(
                 queued: Instant::now(),
             };
             timeout(Duration::from_millis(400), tx.send(frame))
-                .await?
+                .await
+                .inspect_err(|_| ch.metrics().enqueue_timeouts += 1)?
                 .map_err(|_| anyhow::anyhow!("worker stopped"))?;
             let mut stats = ch.metrics();
             stats.queue_depth = tx.max_capacity() - tx.capacity();
@@ -164,7 +189,7 @@ fn queue_limits(ch: &Channel) -> (usize, u64) {
     }
     match ch.spec.playback.as_deref() {
         Some(LOCAL_TV) => (100, 10_000),
-        Some(RECORDING) => (50, 5_000),
+        Some(RECORDING | FILM) => (50, 5_000),
         _ => (8, 850),
     }
 }
@@ -188,11 +213,15 @@ fn decode(
     while let Some(frame) = rx.blocking_recv() {
         let wait = frame.queued.elapsed().as_millis() as u64;
         if replayed(previous, &frame) {
-            ch.metrics().skipped_frames += 1;
+            let mut stats = ch.metrics();
+            stats.skipped_frames += 1;
+            stats.replayed_frames += 1;
             continue;
         }
         if wait > max_wait_ms {
-            ch.metrics().skipped_frames += 1;
+            let mut stats = ch.metrics();
+            stats.skipped_frames += 1;
+            stats.late_frames += 1;
             previous = None;
             continue;
         }
@@ -236,6 +265,10 @@ fn decode(
         stats.last_frame_unix_ms = now_ms();
         if stats.ffmpeg_pid.is_some() && stats.phase == "connecting" {
             stats.phase = "live";
+            if let Some(at) = stats.recovery_started.take() {
+                stats.recovered_in_ms = Some(at.elapsed().as_millis() as u64);
+            }
+            tracing::info!(channel=%ch.spec.id,recovery_ms=?stats.recovered_in_ms,"audio processing live");
         }
     }
     if epoch != 0 {
@@ -263,9 +296,15 @@ pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) 
             let mut source = 0;
             while !stop.is_cancelled() && !tx.is_closed() {
                 source += 1;
-                ch.metrics().phase = "connecting";
+                {
+                    let mut stats = ch.metrics();
+                    stats.phase = "connecting";
+                    stats.retry_after_ms = 0;
+                }
                 let begin = Instant::now();
-                let _ = ingest(&ch, source, &tx, &stop).await;
+                if let Err(error) = ingest(&ch, source, &tx, &stop).await {
+                    tracing::warn!(channel=%ch.spec.id,reason=%error,"ingest ended");
+                }
                 if stop.is_cancelled() || tx.is_closed() {
                     break;
                 }
@@ -280,7 +319,11 @@ pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) 
             retry(&ch, &mut failures, &stop, "recognizer").await;
         }
     }
-    ch.metrics().phase = "stopped";
+    let mut stats = ch.metrics();
+    stats.phase = "stopped";
+    stats.queue_depth = 0;
+    stats.retry_after_ms = 0;
+    tracing::info!(channel=%ch.spec.id,"worker stopped");
 }
 async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, component: &str) {
     let seed = ch
@@ -294,6 +337,8 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
         let mut s = ch.metrics();
         s.phase = "backoff";
         s.reconnects += 1;
+        s.recovery_started.get_or_insert_with(Instant::now);
+        s.retry_after_ms = delay.as_millis() as u64;
     }
     tracing::warn!(channel=%ch.spec.id,component,delay_ms=delay.as_millis() as u64,"retry");
     tokio::select! {_=sleep(delay)=>{},_=stop.cancelled()=>{}}
@@ -302,6 +347,13 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rejects_stale_rolling_playlists() {
+        let now = SystemTime::now();
+        assert!(fresh(now - Duration::from_secs(5), now));
+        assert!(!fresh(now - Duration::from_secs(30), now));
+        assert!(input::args(FILM).contains(&"target/product/daniel/index.m3u8"));
+    }
     #[test]
     fn restart_skips_a_repeated_media_window() {
         let frame = Frame {

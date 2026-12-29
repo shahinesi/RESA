@@ -122,3 +122,9 @@ evidence = "review-123"
     assert!(!admitted[0].claim());
     assert!(parse(&config.replace("live.m3u8", "live.m3u8?token=redacted")).is_err());
 }
+
+#[test]
+fn config_errors_do_not_echo_operator_input() {
+    let err = parse("password = 'private_value'").err().unwrap();
+    assert!(!format!("{err:?}").contains("private_value"));
+}

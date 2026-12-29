@@ -11,7 +11,7 @@ use url::Url;
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("invalid TOML")]
-    Format(#[from] toml::de::Error),
+    Format,
     #[error("unsafe, duplicate or incomplete channel at index {0}")]
     Invalid(usize),
 }
@@ -71,7 +71,7 @@ fn public_url(raw: &str) -> bool {
     })
 }
 pub fn parse(input: &str) -> Result<Registry, ConfigError> {
-    let file: File = toml::from_str(input)?;
+    let file: File = toml::from_str(input).map_err(|_| ConfigError::Format)?;
     let mut map = BTreeMap::new();
     for (i, s) in file.channels.into_iter().enumerate() {
         let valid = !s.id.is_empty()
@@ -134,6 +134,13 @@ pub struct Metrics {
     pub queue_peak: usize,
     pub queue_depth: usize,
     pub skipped_frames: u64,
+    pub replayed_frames: u64,
+    pub late_frames: u64,
+    pub enqueue_timeouts: u64,
+    #[serde(skip)]
+    pub recovery_started: Option<std::time::Instant>,
+    pub recovered_in_ms: Option<u64>,
+    pub retry_after_ms: u64,
     pub ingest_ms: u64,
     pub subtitle_us: u64,
     pub last_frame_unix_ms: u64,

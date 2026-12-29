@@ -21,3 +21,9 @@ Use public HTTPS HLS with stable audio/video timestamps only. Use FFmpeg copyts,
 Protocol v1 sends partial revisions and terminal finals with a shared segment ID, monotonically increasing sequence and unique event IDs per process boot. History and subscription share a lock. Bound storage in events, audio duration and socket write time. Do not retain video, raw speech or transcripts on disk.
 
 Target steady-state partial latency in seconds: source 1.5, PCM 0.1, recognition 0.65 including chunk wait, distribution 0.1, render 0.1. Allow another 1.5 for finalization. Measure before claiming 2–4 seconds. Source segmentation, long utterances and differences between playlist edges can dominate.
+
+## Product routes and monitoring
+
+The home route renders a catalog without subscribing. The watch hash selects a channel by ID. Every selection has a generation counter. Leaving watch closes the socket, destroys HLS, releases the media element and clears the previous cue queue and transcript. Delayed clock mapping and caption handoff remain in the original player and timing helpers. Playback failure permits three delayed retries and a manual restart. Health polling removes stale live badges when the API fails. Preferences and the most recent successfully played channel ID stay in browser storage.
+
+Local rolling sources must have a playlist modified within 30 seconds when opening. A stalled presentation timestamp or missing frame for 15 seconds ends the ingestion attempt. The status endpoint separates repeated overlap, late frames and enqueue timeouts. Recovery time measures from supervisor backoff to the first processed frame. The 100 ms PCM windows, bounded queues, recognizer, message sequence and caption history are unchanged. The film mode uses the same queue limits as the other local replays. Only the local process serves the film directory. The Linux configuration uses HTTPS sources reviewed by the operator.
