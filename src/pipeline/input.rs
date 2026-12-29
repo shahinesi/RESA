@@ -4,6 +4,18 @@ pub const RECORDING: &str = "/mana/index.m3u8";
 
 pub const LOCAL_TV: &str = "/tv/index.m3u8";
 
+pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
+    (
+        "demo-a",
+        "آزمایش الف · بازپخش مانا",
+        "/demo/demo-a/index.m3u8",
+    ),
+    (
+        "demo-b",
+        "آزمایش ب · بازپخش مانا",
+        "/demo/demo-b/index.m3u8",
+    ),
+];
 pub fn args(media: &str) -> Vec<&str> {
     let mut args = vec![
         "-nostdin",
@@ -19,6 +31,12 @@ pub fn args(media: &str) -> Vec<&str> {
     } else if media == LOCAL_TV {
         args.push("file");
         "target/live/hls/index.m3u8"
+    } else if media == DEMO_CHANNELS[0].2 {
+        args.push("file");
+        "target/phase4/media/demo-a/index.m3u8"
+    } else if media == DEMO_CHANNELS[1].2 {
+        args.push("file");
+        "target/phase4/media/demo-b/index.m3u8"
     } else {
         args.extend([
             "https,tls,tcp,crypto",

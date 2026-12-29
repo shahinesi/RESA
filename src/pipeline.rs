@@ -3,7 +3,7 @@ use crate::{
     asr::{self, Recognizer},
     registry::Channel,
 };
-pub use input::{LOCAL_TV, RECORDING};
+pub use input::{DEMO_CHANNELS, LOCAL_TV, RECORDING};
 use std::{
     path::PathBuf,
     process::Stdio,
@@ -44,6 +44,29 @@ pub fn frame_pts(line: &str) -> Option<i64> {
         .find_map(|s| s.strip_prefix("pts:")?.parse().ok())
 }
 
+// FFmpeg reports requests before opening them. Audio PTS progress is the
+// separate success signal. The URI itself is never exposed.
+fn observe_hls(line: &str, ch: &Channel) {
+    if !line.starts_with("[hls @") {
+        return;
+    }
+    let Some((_, rest)) = line.split_once("Opening '") else {
+        return;
+    };
+    let Some((uri, _)) = rest.split_once("' for reading") else {
+        return;
+    };
+    let path = uri.split(['?', '#']).next().unwrap_or("");
+    if path.ends_with(".m3u8") {
+        ch.metrics().last_playlist_attempt_unix_ms = now_ms();
+    } else if [".ts", ".m4s", ".aac", ".mp4"]
+        .iter()
+        .any(|suffix| path.ends_with(suffix))
+    {
+        ch.metrics().last_segment_attempt_unix_ms = now_ms();
+    }
+}
+
 async fn ingest(
     ch: &Channel,
     source: u64,
@@ -76,14 +99,23 @@ async fn ingest(
                     line.clear();
                     let n = (&mut log).take(16384).read_until(b'\n', &mut line).await?;
                     anyhow::ensure!(n > 0 && n < 16384, "metadata ended or too long");
-                    if let Some(pts) = frame_pts(&String::from_utf8_lossy(&line)) {
+                    let text = String::from_utf8_lossy(&line);
+                    if let Some(pts) = frame_pts(&text) {
                         break pts;
                     }
+                    observe_hls(&text, ch);
                 };
                 audio.read_exact(&mut bytes).await?;
                 Ok::<i64, anyhow::Error>(pts)
             };
             let pts = timeout(Duration::from_secs(15), read).await??;
+            {
+                let mut stats = ch.metrics();
+                if stats.last_input_pts != Some(pts) {
+                    stats.last_input_unix_ms = now_ms();
+                    stats.last_input_pts = Some(pts);
+                }
+            }
             if first {
                 ch.metrics().ingest_ms = connecting.elapsed().as_millis() as u64;
                 first = false;
@@ -124,6 +156,12 @@ fn replayed(previous: Option<(u64, i64)>, frame: &Frame) -> bool {
     })
 }
 fn queue_limits(ch: &Channel) -> (usize, u64) {
+    if DEMO_CHANNELS
+        .iter()
+        .any(|entry| Some(entry.2) == ch.spec.playback.as_deref())
+    {
+        return (50, 5000);
+    }
     match ch.spec.playback.as_deref() {
         Some(LOCAL_TV) => (100, 10_000),
         Some(RECORDING) => (50, 5_000),
@@ -145,7 +183,7 @@ fn decode(
     let mut previous = None;
     let mut epoch = 0;
     // The local delayed player can absorb inference bursts. Dropping a late
-    // frame resets the recognizer and clears the viewer's buffered history.
+    // frame resets recognizer state.
     let (_, max_wait_ms) = queue_limits(&ch);
     while let Some(frame) = rx.blocking_recv() {
         let wait = frame.queued.elapsed().as_millis() as u64;
@@ -175,10 +213,14 @@ fn decode(
         previous = Some((frame.source, frame.pts.saturating_add(N as i64)));
         let begin = Instant::now();
         let mut subtitle_us = 0;
+        let mut final_at = None;
         engine.push(frame.data.as_slice(), &mut |mut p| {
             let t = Instant::now();
             p.start += anchor;
             p.end += anchor;
+            if p.complete && !p.text.is_empty() {
+                final_at = Some(now_ms());
+            }
             ch.feed.publish(epoch, p);
             subtitle_us += t.elapsed().as_micros() as u64;
         });
@@ -186,10 +228,15 @@ fn decode(
         stats.audio_ms += 100;
         stats.inference_us += (begin.elapsed().as_micros() as u64).saturating_sub(subtitle_us);
         stats.subtitle_us += subtitle_us;
+        if let Some(at) = final_at {
+            stats.last_final_unix_ms = at;
+        }
         stats.queue_ms = wait;
         stats.queue_depth = rx.len();
         stats.last_frame_unix_ms = now_ms();
-        stats.phase = "live";
+        if stats.ffmpeg_pid.is_some() && stats.phase == "connecting" {
+            stats.phase = "live";
+        }
     }
     if epoch != 0 {
         engine.finish(&mut |mut p| {

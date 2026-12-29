@@ -27,6 +27,8 @@ pub enum Status {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<SourceInfo>,
     pub id: String,
     pub name: String,
     pub category: String,
@@ -40,6 +42,14 @@ pub struct Spec {
     pub playback: Option<String>,
     #[serde(skip_serializing)]
     pub evidence: Option<String>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceInfo {
+    pub broadcaster: String,
+    pub checked_on: String,
+    pub audio: Status,
+    pub notes: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -88,6 +98,31 @@ pub fn parse(input: &str) -> Result<Registry, ConfigError> {
     }
     Ok(Arc::new(map))
 }
+/// Configuration wins for playback. Catalog metadata stays with known IDs.
+pub fn with_overrides(catalog: Registry, config: Registry) -> Registry {
+    let mut channels = (*catalog).clone();
+    for (id, channel) in config.iter() {
+        let mut spec = channel.spec.clone();
+        if spec.source.is_none() {
+            spec.source = channels.get(id).and_then(|entry| entry.spec.source.clone());
+        }
+        channels.insert(id.clone(), Arc::new(Channel::new(spec)));
+    }
+    Arc::new(channels)
+}
+
+/// Fixed startup admission keeps model and FFmpeg use within the local budget.
+pub fn admit(channels: &Registry, limit: usize) -> Vec<Arc<Channel>> {
+    let mut active = Vec::new();
+    for ch in channels.values().filter(|ch| ch.spec.enabled) {
+        if active.len() < limit {
+            active.push(ch.clone());
+        } else {
+            ch.metrics().phase = "capacity";
+        }
+    }
+    active
+}
 #[derive(Default, Serialize)]
 pub struct Metrics {
     pub phase: &'static str,
@@ -102,6 +137,11 @@ pub struct Metrics {
     pub ingest_ms: u64,
     pub subtitle_us: u64,
     pub last_frame_unix_ms: u64,
+    pub last_playlist_attempt_unix_ms: u64,
+    pub last_segment_attempt_unix_ms: u64,
+    pub last_input_unix_ms: u64,
+    pub last_input_pts: Option<i64>,
+    pub last_final_unix_ms: u64,
     pub ffmpeg_pid: Option<u32>,
     pub resets: u64,
 }

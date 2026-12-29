@@ -4,7 +4,7 @@ type Channel = {
   id: string; name: string; category: string; reference: string
   enabled: boolean; playback?: string; availability: string; authorization: string; compatibility: string
 }
-type Entry = { channel: Channel; live: boolean }
+type Entry = { channel: Channel; live: boolean; state?: string }
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => el<HTMLInputElement>(id)
 const video = document.querySelector('video')!
@@ -33,6 +33,9 @@ el('options').onclick = () => settings.showModal()
 function apply() {
   const high = input('contrast').checked
   const css = document.documentElement.style
+  const font = el<HTMLSelectElement>('font').value
+  css.setProperty('--caption-font', font === 'tahoma' ? 'Tahoma, sans-serif' :
+    font === 'system' ? 'system-ui, sans-serif' : 'Vazirmatn, Tahoma, sans-serif')
   css.setProperty('--size',input('size').value+'px')
   css.setProperty('--fg',high ? '#fff' : input('color').value)
   css.setProperty('--bg',high ? '#000' : 'rgba(0,0,0,'+Number(input('opacity').value)/100+')')
@@ -71,9 +74,18 @@ let cues: Cue[] = []
 let queue = new CaptionQueue()
 let connected = false
 const normalize = (s:string) => s.replaceAll('ي','ی').replaceAll('ك','ک').replace(/[‌\s]/g,'')
-function label({channel:c,live}:Entry) {
+const healthLabels: Record<string,string> = {
+  connecting:'در حال اتصال', reconnecting:'در حال اتصال دوباره',
+  degraded:'اختلال در پخش', offline:'خارج از دسترس رسا',
+  unsupported:'پخش ناسازگار', capacity:'در انتظار ظرفیت'
+}
+function label({channel:c,live,state}:Entry) {
+  if (state==='capacity') return healthLabels.capacity
+  if (c.playback?.startsWith('/demo/')) {
+    return 'بازپخش آزمایشی · '+(live ? 'آماده' : healthLabels[state ?? ''] ?? 'در حال آماده‌سازی')
+  }
   if (c.playback==='/mana/index.m3u8') return 'بازپخش محلی'
-  if (c.enabled) return live ? 'پخش زنده' : 'در انتظار اتصال'
+  if (c.enabled) return live ? 'پخش زنده' : healthLabels[state ?? ''] ?? 'در انتظار اتصال'
   if (c.authorization==='requires_authorization') return 'در انتظار مجوز'
   if (c.compatibility==='unsupported') return 'پخش ناسازگار'
   return c.availability==='unavailable' ? 'در دسترس نیست' : 'پخش تأیید نشده'
@@ -83,14 +95,15 @@ function directory() {
   list.replaceChildren()
   const matches = entries.filter(({channel:c}) =>
     (!selectedCategory.value || selectedCategory.value===c.category) &&
-    normalize(c.name).includes(normalize(input('search').value)))
+    normalize(c.name+' '+c.id).includes(normalize(input('search').value.toLowerCase())))
   el('count').textContent = persian.format(matches.length)+' شبکه'
   if (!matches.length) list.textContent = 'شبکه‌ای پیدا نشد.'
   for (const e of matches) {
     const c = e.channel
     const btn = document.createElement('button')
+    btn.dataset.channel = c.id
     btn.className = 'station'+(e.live?' live':'')
-    btn.setAttribute('aria-current',String(current?.id===c.id))
+    if (current?.id===c.id) btn.setAttribute('aria-current','true')
     const mark = document.createElement('b')
     mark.setAttribute('aria-hidden','true')
     mark.textContent = c.name.replace(/^شبکه /,'').slice(0,2)
@@ -114,7 +127,9 @@ function message(title:string, detail:string, retry=false) {
   caption.textContent=''
 }
 function state() {
+  const channelState=entries.find(e=>e.channel.id===current?.id)?.state
   statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
+    channelState && ['reconnecting','degraded'].includes(channelState) ? healthLabels[channelState] :
     waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
@@ -194,6 +209,11 @@ async function select(c:Channel) {
   const ref=el<HTMLAnchorElement>('source')
   ref.href=c.reference
   ref.hidden=false
+  if (entries.find(e=>e.channel.id===c.id)?.state==='capacity') {
+    message('ظرفیت پردازش تکمیل است','این شبکه در فهرست پخش فعال سرور قرار نگرفته است.')
+    statusText.textContent=healthLabels.capacity
+    return
+  }
   if (!c.enabled || !c.playback) {
     message('پخش این شبکه فعال نیست','برای پخش در رسا، منبع رسمی و مجوز استفاده باید تأیید شوند.')
     statusText.textContent='زیرنویس در دسترس نیست'
@@ -227,7 +247,7 @@ async function select(c:Channel) {
       return
     }
     // This controls the player's live edge, not the model's acoustic context.
-    const buffer = Number(new URLSearchParams(location.search).get('buffer'))
+    const buffer = Number(new URLSearchParams(location.search).get('buffer') ?? '30')
     bufferSeconds = [30, 60, 120].includes(buffer) ? buffer : 0
     const timing = bufferSeconds ? {liveSyncDuration:bufferSeconds} : {}
     const player=hls=new Hls({backBufferLength:20,maxBufferLength:15,...timing})
@@ -268,8 +288,9 @@ async function load() {
     const res=await fetch('/api/v1/channels',{cache:'no-store'})
     if(!res.ok) throw Error()
     entries=await res.json()
+    selectedCategory.length=1
     for (const category of new Set(entries.map(e=>e.channel.category))) selectedCategory.add(new Option(category,category))
-    const first=entries.find(e=>e.live)??entries.find(e=>e.channel.enabled)
+    const first=entries.find(e=>e.live)??entries.find(e=>e.channel.enabled && e.state!=='capacity')
     if (first) await select(first.channel)
     else {
       directory()
@@ -282,6 +303,25 @@ async function load() {
   }
 }
 el('reload').onclick=()=>void load()
+async function refreshHealth() {
+  try {
+    const res=await fetch('/api/v1/channels',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+    if (!res.ok) return
+    const next:Entry[]=await res.json()
+    const byId=new Map(next.map(e=>[e.channel.id,e]))
+    entries=entries.map(e=>byId.get(e.channel.id)??e)
+    for (const btn of el('channels').querySelectorAll<HTMLButtonElement>('.station')) {
+      const entry=byId.get(btn.dataset.channel??'')
+      if (!entry) continue
+      btn.classList.toggle('live',entry.live)
+      const note=btn.querySelector('small')!
+      const text=label(entry)
+      if (note.textContent!==text) note.textContent=text
+    }
+    if (current?.enabled && byId.get(current.id)?.state!=='capacity') state()
+  } catch { /* Leave the last known directory state visible. */ }
+}
+
 // A local replay document embeds only recorded media and the measured final cues.
 // It never opens a channel, starts a socket or calls a remote service.
 function replay(data: HTMLElement) {
@@ -330,4 +370,4 @@ function replay(data: HTMLElement) {
 }
 const recording=document.getElementById('resa-recording')
 if (recording && location.protocol==='file:') replay(recording)
-else void load()
+else { void load(); window.setInterval(()=>void refreshHealth(),5000) }

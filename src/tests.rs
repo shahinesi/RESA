@@ -82,3 +82,43 @@ async fn cancelled_worker_stops_before_loading() {
     supervise(channel.clone(), std::path::PathBuf::new(), stop).await;
     assert_eq!(channel.metrics().phase, "stopped");
 }
+
+#[test]
+fn catalog_overlay_and_worker_limit() {
+    use crate::registry::{admit, with_overrides};
+    let catalog = parse(include_str!("../configs/catalog.toml")).unwrap();
+    assert!(
+        catalog
+            .values()
+            .all(|ch| !ch.spec.enabled && ch.spec.source.is_some())
+    );
+    let file = |id: &str| {
+        format!(
+            r#"
+[[channels]]
+id = "{id}"
+name = "شبکه"
+category = "عمومی"
+reference = "https://example.org/live"
+protocol = "hls"
+enabled = true
+availability = "verified"
+authorization = "verified"
+compatibility = "verified"
+playback = "https://example.org/live.m3u8"
+evidence = "review-123"
+"#
+        )
+    };
+    let config = format!("{}{}", file("tv1"), file("tv3"));
+    let channels = with_overrides(catalog, parse(&config).unwrap());
+    assert_eq!(channels.len(), 10);
+    assert!(channels["tv1"].spec.source.is_some());
+    let admitted = admit(&channels, 1);
+    assert_eq!(admitted.len(), 1);
+    assert_eq!(admitted[0].spec.id, "tv1");
+    assert_eq!(channels["tv3"].metrics().phase, "capacity");
+    assert!(admitted[0].claim());
+    assert!(!admitted[0].claim());
+    assert!(parse(&config.replace("live.m3u8", "live.m3u8?token=redacted")).is_err());
+}

@@ -47,9 +47,28 @@ fn lookup(app: &App, id: &str) -> Result<Arc<Channel>, Error> {
         )
     })
 }
+fn health(ch: &Channel, s: &crate::registry::Metrics, now: u64) -> &'static str {
+    match s.phase {
+        "capacity" => "capacity",
+        "disabled" if ch.spec.compatibility == crate::registry::Status::Unsupported => {
+            "unsupported"
+        }
+        "disabled" if ch.spec.availability == crate::registry::Status::Verified => "available",
+        "disabled" | "stopped" => "offline",
+        "backoff" => "reconnecting",
+        "live"
+            if s.ffmpeg_pid.is_some()
+                && now.saturating_sub(s.last_input_unix_ms) < 5000
+                && now.saturating_sub(s.last_frame_unix_ms) < 5000 =>
+        {
+            "live"
+        }
+        "live" => "degraded",
+        _ => "connecting",
+    }
+}
 fn healthy(ch: &Channel) -> bool {
-    let s = ch.metrics();
-    s.phase == "live" && now_ms().saturating_sub(s.last_frame_unix_ms) < 5000
+    health(ch, &ch.metrics(), now_ms()) == "live"
 }
 async fn ready(State(app): State<App>) -> impl IntoResponse {
     let ok = !app.stop.is_cancelled() && app.channels.values().any(|c| healthy(c));
@@ -63,7 +82,8 @@ async fn ready(State(app): State<App>) -> impl IntoResponse {
     )
 }
 fn describe(c: &Channel) -> Value {
-    json!({"channel":c.spec,"live":healthy(c)})
+    let state = health(c, &c.metrics(), now_ms());
+    json!({"channel":c.spec,"live":state == "live","state":state})
 }
 async fn list(State(a): State<App>) -> Json<Vec<Value>> {
     Json(a.channels.values().map(|c| describe(c)).collect())
@@ -75,10 +95,15 @@ async fn detail(State(a): State<App>, Path(id): Path<String>) -> Result<Json<Val
 async fn status(State(a): State<App>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
     let c = lookup(&a, &id)?;
     let s = c.metrics();
-    Ok(Json(
-        json!({"metrics":*s,"clients":c.feed.clients(),"messages_sent":c.sent.load(Ordering::Relaxed),"slow_disconnects":c.dropped.load(Ordering::Relaxed),
- "rtf":if s.audio_ms==0{None}else{Some(s.inference_us as f64/(s.audio_ms as f64*1000.))}}),
-    ))
+    let now = now_ms();
+    let age = |timestamp| (timestamp != 0).then(|| now.saturating_sub(timestamp));
+    Ok(Json(json!({"metrics":*s,"state":health(&c,&s,now),
+        "playlist_attempt_age_ms":age(s.last_playlist_attempt_unix_ms),
+        "segment_attempt_age_ms":age(s.last_segment_attempt_unix_ms),
+        "audio_age_ms":age(s.last_input_unix_ms),
+        "recognition_age_ms":age(s.last_frame_unix_ms),
+        "final_age_ms":age(s.last_final_unix_ms),"clients":c.feed.clients(),"messages_sent":c.sent.load(Ordering::Relaxed),"slow_disconnects":c.dropped.load(Ordering::Relaxed),
+ "rtf":if s.audio_ms==0{None}else{Some(s.inference_us as f64/(s.audio_ms as f64*1000.))}})))
 }
 #[derive(Deserialize)]
 struct Format {

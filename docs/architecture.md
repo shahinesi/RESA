@@ -1,4 +1,16 @@
-# Decision 001 · one authority per channel
+# RESA architecture
+
+## Channel lifecycle
+
+The public directory is loaded from configs/catalog.toml. The optional RESA_CONFIG file overrides entries by channel ID and supplies reviewed playback settings. See [channel sources](channel-sources.md).
+
+At startup, RESA admits up to RESA_MAX_ACTIVE_CHANNELS configured channels in ascending ID order. The default is one. Zero runs the catalog alone. Entries beyond the limit stay visible with a capacity status. Restart to reload configuration. Viewer subscriptions do not control the workers.
+
+Each admitted channel owns one supervisor, one bounded PCM queue, its model and recognizer session, and its own feed. FFmpeg retries stay inside that channel. Backoff doubles up to 30 seconds with up to 999 milliseconds of jitter. Shutdown cancels supervisors, terminates and reaps FFmpeg, drains the bounded recognition queue, and closes sockets.
+
+The channels endpoint includes public state. The channel status endpoint includes child PID, queue depth and peak, reconnects, audio and decoder progress, time since a recognizer final, and RTF. Where FFmpeg reports HLS reads, the API reports playlist and segment attempt ages. Recent advancing audio PTS is the success signal. Final age is advisory because silence may produce no subtitles. Run scripts/observe.py with the server PID and channel ID to sample Rust and FFmpeg CPU and RSS.
+
+## Recognition and delivery
 
 Run one Rust process per registry shard. A sorted, validated registry owns one non-cloneable start permit per enabled channel. Start at boot so the first viewer sees recent speech. Stop on SIGINT/SIGTERM. Restart to reload configuration. Never start pipelines on subscription. There is no distributed lock. Assign disjoint channel sets before scaling. Future relays can consume the v1 feed, deduplicate event IDs and fan out locally.
 

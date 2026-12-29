@@ -15,7 +15,7 @@
 
 RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read captions over the picture, or open the transcript to catch a line you missed while the program keeps playing.
 
-**Research preview.** You can explore the player and test recognition with recordings. All eight sample channels are disabled pending source and rights verification. A local TV1 trial verified caption recovery during a short server restart in Chrome.
+**Research preview.** You can explore the player and test recognition with recordings. The ten official directory entries require verified playback sources and rights before activation. A local TV1 trial verified caption recovery during a short server restart in Chrome.
 
 [Phase 3 · Local HLS measurements and remaining browser checks](docs/benchmarks/phase-3-local-e2e.md)
 
@@ -44,6 +44,12 @@ The animation replays selected revisions from a ManaTTS recording at a slower pa
 | 36 clips · 1 speaker · 354 words | **6.21%** | **1.23%** |
 
 Matching the final TinyASR transcript to the reference took 22 word edits. Reprocessing the clean recording in 120-second windows produced the same word error rate. Results on live television may differ. [Compare all four strategies](docs/benchmarks/README.md).
+
+## Channel directory
+
+The Persian directory supports search by channel name or ID, category filters and current processing status. Delayed HLS playback defaults to a 30-second target. Subtitle font and other display preferences persist across channel changes.
+
+The server admits one configured channel by default. Set RESA_MAX_ACTIVE_CHANNELS to change the limit and RESA_CONFIG to point at a local streaming configuration. [Channel catalog and startup](docs/channel-sources.md) · [Phase 4 benchmark](docs/benchmarks/phase-4-multichannel.md)
 
 ## Run RESA locally
 

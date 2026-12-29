@@ -35,6 +35,8 @@ async fn api_codes() {
 async fn socket_replays_then_streams() {
     let r = sample();
     let ch = r["tv1"].clone();
+    let other = r["tv3"].clone();
+    other.feed.publish(1, Piece::new("شبکه سه", 100, 500, true));
     ch.feed.publish(1, Piece::new("سلام", 100, 500, true));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -57,5 +59,27 @@ async fn socket_replays_then_streams() {
             ch.feed.publish(1, Piece::new("جهان", 600, 800, false));
         }
     }
+    ws.close(None).await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while ch.feed.clients() != 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let (mut second, _) =
+        tokio_tungstenite::connect_async(format!("ws://{addr}/api/v1/channels/tv3/live"))
+            .await
+            .unwrap();
+    let message = tokio::time::timeout(std::time::Duration::from_secs(3), second.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let cue: serde_json::Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
+    assert_eq!(cue["channel_id"], "tv3");
+    assert_eq!(cue["text"], "شبکه سه");
+    assert_eq!(ch.feed.clients(), 0);
+    second.close(None).await.unwrap();
     server.abort();
 }
