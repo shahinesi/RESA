@@ -10,3 +10,13 @@
 - [ ] Obtain explicit in-app rights and validate playback for live stations. No broadcast is enabled.
 - [ ] Run image build, container and rollback tests on a host with Docker Engine.
 - [ ] Validate with VoiceOver and a physical mobile device.
+
+## Liquid Cinema · design/liquid-cinema
+
+- [x] Compare clean Mac workspace with main at 2158b82. Review the supplied designs and prior TV1 trace.
+- [x] Separate discovery, saved stations and playback. Build the PWA shell and remote controls.
+- [x] Check 68 official watch pages and record evidence separately from authorization.
+- [x] Review desktop, tablet, phone and TV captures twice. Refine mobile cropping, search focus, numeric station art, transcript spacing and TV controls.
+- [x] Check installability and offline recovery on Chrome. Run regression tests and single-viewer switching.
+- [ ] Product owner visual approval before any merge.
+- [ ] Source-specific licensing, end-to-end live validation and hardware TV testing.
