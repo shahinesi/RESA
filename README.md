@@ -15,7 +15,9 @@
 
 RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read captions over the picture, or open the transcript to catch a line you missed while the program keeps playing.
 
-**Research preview.** You can explore the player and test recognition with recordings. The ten official directory entries require verified playback sources and rights before activation. A local TV1 trial verified caption recovery during a short server restart in Chrome.
+[Liquid Cinema review and Chrome tests](docs/benchmarks/liquid-cinema.md) · [Station evidence](docs/channel-evidence.csv)
+
+**Research preview.** You can explore the player and test recognition with recordings. The 68 official directory entries require verified playback sources and rights before activation. A local TV1 trial verified caption recovery during a short server restart in Chrome.
 
 ## Watch a local sample
 

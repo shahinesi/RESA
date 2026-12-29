@@ -4,7 +4,11 @@
 !LICENSE
 !src/**/*.rs
 !configs/catalog.toml
-!Tehran Blue Hour with Milad Tower.png
+!apps/web/worker.js
+!apps/web/public/*.webp
+!apps/web/public/*.svg
+!apps/web/public/*.png
+!apps/web/public/*.webmanifest
 !apps/web/package.json
 !apps/web/package-lock.json
 !apps/web/tsconfig.json

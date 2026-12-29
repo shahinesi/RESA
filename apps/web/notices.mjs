@@ -6,3 +6,14 @@ try {
   await access('node_modules/hls.js/NOTICE')
   await copyFile('node_modules/hls.js/NOTICE','dist/hls.js-NOTICE')
 } catch (error) { if (error.code !== 'ENOENT') throw error }
+
+// Cache only the versioned app shell. Broadcasts and channel status must stay online.
+import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+const files = ['index.html', ...await readdir('public'),
+  ...(await readdir('dist/assets')).filter(f=>!f.startsWith('hls')).map(f=>'assets/'+f)]
+const hash = createHash('sha256')
+for (const file of files) hash.update(await readFile('dist/'+file))
+await writeFile('dist/sw.js',
+  'const version="resa-shell-'+hash.digest('hex').slice(0,16)+'", files='+JSON.stringify(files.map(file=>'/'+file))+'\n'+
+  await readFile('worker.js','utf8'))

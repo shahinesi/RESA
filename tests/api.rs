@@ -108,3 +108,25 @@ async fn stale_audio_degrades_a_running_channel() {
         assert!(status["metrics"].get("recovery_started").is_none());
     }
 }
+
+#[tokio::test]
+async fn state_poll_excludes_disabled_channels_and_source_urls() {
+    let mut list = (*sample()).clone();
+    let mut spec = list["tv1"].spec.clone();
+    spec.enabled = true;
+    list.insert(
+        "tv1".into(),
+        std::sync::Arc::new(registry::Channel::new(spec)),
+    );
+    let app = api::router(std::sync::Arc::new(list), CancellationToken::new());
+    let req = Request::builder()
+        .uri("/api/v1/channels?view=states")
+        .body(Body::empty())
+        .unwrap();
+    let reply = app.oneshot(req).await.unwrap();
+    let data = axum::body::to_bytes(reply.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&data).unwrap(),
+        serde_json::json!({"tv1":"connecting"})
+    );
+}

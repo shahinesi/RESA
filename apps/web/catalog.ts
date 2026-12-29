@@ -1,0 +1,39 @@
+export type Channel = {
+  id:string; name:string; category:string; reference:string
+  enabled:boolean; playback?:string; availability:string; authorization:string; compatibility:string
+}
+export type Entry = {channel:Channel; live:boolean; state?:string}
+export const recordingSource = (c:Channel) => c.playback?.startsWith('/demo/') || c.playback==='/mana/index.m3u8'
+export const selectable = (e:Entry) => e.channel.enabled && !!e.channel.playback && !['capacity','unsupported'].includes(e.state??'')
+export const playable = (e:Entry) => selectable(e) && e.live && e.state==='live'
+export const genres = ['سراسری','فیلم و سرگرمی','ورزشی','مستند','خبری','کودک و نوجوان','آموزشی','معارفی','استانی','برون‌مرزی']
+export const healthLabels:Record<string,string> = {
+  connecting:'در حال اتصال', reconnecting:'اتصال دوباره', degraded:'اختلال در پخش',
+  offline:'خارج از دسترس', unsupported:'پخش ناسازگار', capacity:'ظرفیت تکمیل است'
+}
+export function label(e:Entry){
+  const c=e.channel
+  if(e.state==='capacity') return healthLabels.capacity
+  if(e.state==='unsupported'||c.compatibility==='unsupported') return healthLabels.unsupported
+  if(playable(e)) return recordingSource(c)?'بازپخش آزمایشی':'پخش زنده'
+  if(c.enabled) return healthLabels[e.state??'']??'در حال آماده‌سازی'
+  return c.authorization==='requires_authorization'?'در انتظار مجوز':'منبع در دسترس نیست'
+}
+const fold=(s:string)=>s.toLowerCase().replaceAll('ي','ی').replaceAll('ك','ک')
+  .replace(/[\s\u200c\u064b-\u065f]/g,'').replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n)))
+export function match(e:Entry,query:string,category:string){
+  const c=e.channel
+  return (!category||category===c.category)&&fold(c.name+' '+c.id+' '+c.category).includes(fold(query))
+}
+export function rank(e:Entry){
+  if(playable(e)) return recordingSource(e.channel)?1:0
+  if(selectable(e)) return 2
+  const i=genres.indexOf(e.channel.category)
+  return 3+(i<0?genres.length:i)
+}
+export function saved(value:string|null){
+  try{
+    const list:unknown=JSON.parse(value??'[]')
+    return Array.isArray(list)?list.filter((id):id is string=>typeof id==='string'&&/^[a-z0-9-]+$/.test(id)):[]
+  }catch{return []}
+}

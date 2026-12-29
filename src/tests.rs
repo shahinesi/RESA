@@ -112,7 +112,7 @@ evidence = "review-123"
     };
     let config = format!("{}{}", file("tv1"), file("tv3"));
     let channels = with_overrides(catalog, parse(&config).unwrap());
-    assert_eq!(channels.len(), 10);
+    assert_eq!(channels.len(), 68);
     assert!(channels["tv1"].spec.source.is_some());
     let admitted = admit(&channels, 1);
     assert_eq!(admitted.len(), 1);
@@ -127,4 +127,17 @@ evidence = "review-123"
 fn config_errors_do_not_echo_operator_input() {
     let err = parse("password = 'private_value'").err().unwrap();
     assert!(!format!("{err:?}").contains("private_value"));
+}
+
+#[test]
+fn official_pages_are_unique_and_not_playback_grants() {
+    let list = parse(include_str!("../configs/catalog.toml")).unwrap();
+    let mut pages = std::collections::HashSet::new();
+    for station in list.values() {
+        let spec = &station.spec;
+        assert!(pages.insert(&spec.reference));
+        assert!(spec.reference.starts_with("https://sepehrtv.ir/live/"));
+        assert!(spec.playback.is_none() && !spec.enabled);
+        assert!(spec.authorization == crate::registry::Status::RequiresAuthorization);
+    }
 }
