@@ -77,6 +77,7 @@ let connected = false
 let lastSeq = 0
 const normalize = (s:string) => s.replaceAll('ي','ی').replaceAll('ك','ک').replace(/[‌\s]/g,'')
 function label({channel:c,live}:Entry) {
+  if (c.playback==='/mana/index.m3u8') return 'بازپخش محلی'
   if (c.enabled) return live ? 'پخش زنده' : 'در انتظار اتصال'
   if (c.authorization==='requires_authorization') return 'در انتظار مجوز'
   if (c.compatibility==='unsupported') return 'پخش ناسازگار'
@@ -197,6 +198,7 @@ async function select(c:Channel) {
   epoch=''
   directory()
   el('name').textContent=c.name
+  video.setAttribute('aria-label',c.name)
   const ref=el<HTMLAnchorElement>('source')
   ref.href=c.reference
   ref.hidden=false

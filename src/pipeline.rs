@@ -1,7 +1,9 @@
+mod input;
 use crate::{
     asr::{self, Recognizer},
     registry::Channel,
 };
+pub use input::RECORDING;
 use std::{
     path::PathBuf,
     process::Stdio,
@@ -53,44 +55,8 @@ async fn ingest(
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
-    let filters = concat!(
-        "aresample=16000,aformat=sample_fmts=flt:channel_layouts=mono,",
-        "asettb=1/16000,asetnsamples=n=1600:p=1,ashowinfo"
-    );
     let mut child = Command::new("ffmpeg")
-        .args([
-            "-nostdin",
-            "-hide_banner",
-            "-nostats",
-            "-loglevel",
-            "info",
-            "-protocol_whitelist",
-            "https,tls,tcp,crypto",
-            "-tls_verify",
-            "1",
-            "-rw_timeout",
-            "10000000",
-            "-live_start_index",
-            "-2",
-            "-re",
-            "-copyts",
-            "-i",
-            media,
-            "-map",
-            "0:a:0",
-            "-vn",
-            "-sn",
-            "-dn",
-            "-threads",
-            "1",
-            "-af",
-            filters,
-            "-c:a",
-            "pcm_f32le",
-            "-f",
-            "f32le",
-            "pipe:1",
-        ])
+        .args(input::args(media))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -171,13 +137,20 @@ fn decode(
     let mut anchor = 0;
     let mut previous = None;
     let mut epoch = 0;
+    // The local delayed player can absorb inference bursts. Dropping a late
+    // frame resets the recognizer and clears the viewer's buffered history.
+    let max_wait_ms = if ch.spec.playback.as_deref() == Some(RECORDING) {
+        5_000
+    } else {
+        850
+    };
     while let Some(frame) = rx.blocking_recv() {
         let wait = frame.queued.elapsed().as_millis() as u64;
         if replayed(previous, &frame) {
             ch.metrics().skipped_frames += 1;
             continue;
         }
-        if wait > 850 {
+        if wait > max_wait_ms {
             ch.metrics().skipped_frames += 1;
             previous = None;
             continue;
@@ -228,7 +201,12 @@ pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) 
     let mut failures = 0;
     while !stop.is_cancelled() {
         ch.metrics().phase = "loading";
-        let (tx, rx) = mpsc::channel(8);
+        let capacity = if ch.spec.playback.as_deref() == Some(RECORDING) {
+            50
+        } else {
+            8
+        };
+        let (tx, rx) = mpsc::channel(capacity);
         let (notify, started) = tokio::sync::oneshot::channel();
         let (owner, path) = (ch.clone(), dir.clone());
         let worker = tokio::task::spawn_blocking(move || decode(owner, path, rx, notify));
