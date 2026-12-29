@@ -85,8 +85,24 @@ fn describe(c: &Channel) -> Value {
     let state = health(c, &c.metrics(), now_ms());
     json!({"channel":c.spec,"live":state == "live","state":state})
 }
-async fn list(State(a): State<App>) -> Json<Vec<Value>> {
-    Json(a.channels.values().map(|c| describe(c)).collect())
+#[derive(Deserialize)]
+struct Listing {
+    view: Option<String>,
+}
+async fn list(State(a): State<App>, Query(q): Query<Listing>) -> Json<Value> {
+    if q.view.as_deref() == Some("states") {
+        let now = now_ms();
+        let states: serde_json::Map<String, Value> = a
+            .channels
+            .values()
+            .filter(|c| c.spec.enabled)
+            .map(|c| (c.spec.id.clone(), json!(health(c, &c.metrics(), now))))
+            .collect();
+        return Json(Value::Object(states));
+    }
+    Json(Value::Array(
+        a.channels.values().map(|c| describe(c)).collect(),
+    ))
 }
 async fn detail(State(a): State<App>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
     let c = lookup(&a, &id)?;
