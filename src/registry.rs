@@ -1,3 +1,4 @@
+use crate::asr::Language;
 use crate::subtitle::Feed;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -46,6 +47,8 @@ pub struct Spec {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceInfo {
+    #[serde(default)]
+    pub language: Language,
     pub broadcaster: String,
     pub checked_on: String,
     pub audio: Status,
@@ -131,6 +134,7 @@ pub struct Metrics {
     pub source_error: Option<&'static str>,
     pub reconnects: u64,
     pub model_ms: u64,
+    pub caption_error: Option<&'static str>,
     pub audio_ms: u64,
     pub inference_us: u64,
     pub queue_ms: u64,
@@ -177,6 +181,13 @@ impl Channel {
             sent: 0.into(),
             dropped: 0.into(),
         }
+    }
+    pub fn language(&self) -> Language {
+        self.spec
+            .source
+            .as_ref()
+            .map(|s| s.language)
+            .unwrap_or_default()
     }
     pub fn on_demand(&self) -> bool {
         self.spec

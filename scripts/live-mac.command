@@ -11,7 +11,10 @@ for tool in node npm ffmpeg ffprobe; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 for model in fa.tzf silero_vad.onnx; do
-  [[ -s "${RESA_MODELS:-models}/$model" ]] || { echo "Missing $model. See docs/guide.md." >&2; exit 1; }
+  [[ -s "${RESA_MODELS:-models}/$model" ]] || { echo "Missing $model. Run scripts/install-live-models.sh." >&2; exit 1; }
+done
+for model in en-es-it-pt.tzf ar.tzf; do
+  [[ -s "${RESA_MODELS:-models}/$model" ]] || echo "Optional $model missing. Run scripts/install-live-models.sh to enable those captions." >&2
 done
 [[ -d scripts/live/node_modules/playwright-core ]] || npm --prefix scripts/live ci --ignore-scripts
 if [[ ! -s apps/web/dist/index.html ]]; then

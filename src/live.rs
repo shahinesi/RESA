@@ -208,6 +208,7 @@ pub async fn watch(
 fn clear_session(ch: &Channel) {
     ch.feed.clear();
     let mut s = ch.metrics();
+    s.caption_error = None;
     s.last_final_unix_ms = 0;
     s.last_input_unix_ms = 0;
     s.last_frame_unix_ms = 0;

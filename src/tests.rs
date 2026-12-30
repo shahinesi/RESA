@@ -151,3 +151,44 @@ fn official_pages_are_unique_and_not_playback_grants() {
         assert!(spec.authorization == crate::registry::Status::RequiresAuthorization);
     }
 }
+
+#[test]
+fn language_routing_is_explicit_and_preserves_persian_defaults() {
+    use crate::asr::Language::*;
+    let raw = include_str!("../configs/catalog.toml");
+    let channels = crate::live::catalog(parse(raw).unwrap());
+    for (id, ch) in channels.iter() {
+        let expected = match id.as_str() {
+            "presstv" | "ifilmen" => En,
+            "alalam" | "alalam-syria" | "alkosar" | "ifilmarabic" => Ar,
+            "hispan" => Es,
+            _ => Fa,
+        };
+        assert_eq!(ch.language(), expected, "{id}");
+        assert_eq!(serde_json::to_value(expected).unwrap(), expected.code());
+    }
+    assert_eq!(Ar.model_file(), "ar.tzf");
+    assert_eq!(Es.model_file(), En.model_file());
+    assert_eq!(Fa.model_file(), "fa.tzf");
+    assert!(parse(&raw.replacen("language = \"en\"", "language = \"../file\"", 1)).is_err());
+}
+
+#[test]
+fn native_script_and_language_survive_final_and_replay() {
+    use crate::asr::Language::*;
+    for (language, text, expected) in [
+        (Fa, "علي و كتاب", "علی و کتاب"),
+        (Ar, "علي و كتاب", "علي و كتاب"),
+        (En, "It's live !", "It's live!"),
+        (Es, "¿ Cómo está ?", "¿Cómo está?"),
+    ] {
+        let feed = Feed::new("test");
+        feed.publish(1, Piece::for_language(language, text, 0, 1000, true));
+        let (snapshot, _) = feed.subscribe();
+        let event = &snapshot[0];
+        let wire: serde_json::Value = serde_json::from_str(&event.wire).unwrap();
+        assert_eq!(wire["text"], expected);
+        assert_eq!(wire["language"], language.code());
+        assert_eq!(wire, serde_json::to_value(event).unwrap());
+    }
+}

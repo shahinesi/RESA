@@ -1,3 +1,4 @@
+use crate::asr::Language;
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -6,6 +7,9 @@ use std::{
 };
 use tokio::sync::broadcast;
 pub fn normalize(s: &str) -> String {
+    normalize_for(s, Language::Fa)
+}
+fn normalize_for(s: &str, language: Language) -> String {
     let mut out = String::with_capacity(s.len());
     let mut space = false;
     for c in s.chars() {
@@ -16,19 +20,23 @@ pub fn normalize(s: &str) -> String {
         if c.is_control() {
             continue;
         }
-        if space && !"،؛؟.!:،,)]»".contains(c) {
+        let attached = "،؛؟.!:،,)]»".contains(c)
+            || (language != Language::Fa && matches!(c, '?' | ';'))
+            || (language == Language::Es && out.ends_with(['¿', '¡']));
+        if space && !attached {
             out.push(' ')
         }
         space = false;
         out.push(match c {
-            'ي' => 'ی',
-            'ك' => 'ک',
+            'ي' if language == Language::Fa => 'ی',
+            'ك' if language == Language::Fa => 'ک',
             other => other,
         });
     }
     out
 }
 pub struct Piece {
+    pub language: Language,
     pub text: String,
     pub start: i64,
     pub end: i64,
@@ -36,8 +44,18 @@ pub struct Piece {
 }
 impl Piece {
     pub fn new(text: &str, start: i64, end: i64, complete: bool) -> Self {
+        Self::for_language(Language::Fa, text, start, end, complete)
+    }
+    pub(crate) fn for_language(
+        language: Language,
+        text: &str,
+        start: i64,
+        end: i64,
+        complete: bool,
+    ) -> Self {
         Self {
-            text: normalize(text),
+            language,
+            text: normalize_for(text, language),
             start,
             end,
             complete,
@@ -46,6 +64,7 @@ impl Piece {
 }
 #[derive(Serialize, Debug)]
 pub struct Event {
+    pub language: Language,
     pub version: u8,
     pub event_id: String,
     pub channel_id: Arc<str>,
@@ -140,6 +159,7 @@ impl Feed {
         }
         s.sequence += 1;
         let mut event = Event {
+            language: p.language,
             version: 1,
             event_id: format!("{}-{}-{}", self.id, self.boot, s.sequence),
             channel_id: self.id.clone(),

@@ -69,7 +69,8 @@ fn health(ch: &Channel, s: &Metrics, now: u64) -> &'static str {
             if (!ch.on_demand() || s.session.is_some())
                 && s.ffmpeg_pid.is_some()
                 && now.saturating_sub(s.last_input_unix_ms) < 5000
-                && now.saturating_sub(s.last_frame_unix_ms) < 5000 =>
+                && (now.saturating_sub(s.last_frame_unix_ms) < 5000
+                    || (ch.on_demand() && s.caption_error.is_some())) =>
         {
             "live"
         }
@@ -160,7 +161,7 @@ async fn status(State(a): State<App>, Path(id): Path<String>) -> Result<Json<Val
     let age = |timestamp| (timestamp != 0).then(|| now.saturating_sub(timestamp));
     let state = health(&c, &s, now);
     Ok(Json(
-        json!({"metrics":*s,"state":state, "status":status_code(state),
+        json!({"metrics":*s,"language":c.language(),"state":state, "status":status_code(state),
         "redistribution":distribution(&c),"playback":local_playlist(&c,&s),
         "playlist_attempt_age_ms":age(s.last_playlist_attempt_unix_ms),
         "segment_attempt_age_ms":age(s.last_segment_attempt_unix_ms),
