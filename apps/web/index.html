@@ -73,7 +73,7 @@
     </div>
     <div id="stage">
       <video hidden width="1280" height="720" playsinline aria-label="تصویر شبکه" disablepictureinpicture></video>
-      <div id="idle" role="status"><strong id="headline"></strong><p id="reason"></p><button id="retry" class="primary" hidden>تلاش دوباره</button></div>
+      <div id="idle" role="status"><span id="idleMark" hidden></span><strong id="headline"></strong><p id="reason"></p><button id="retry" class="primary" hidden>تلاش دوباره</button></div>
       <div id="caption" aria-hidden="true"><span></span></div>
       <div id="controls" role="group" aria-label="کنترل پخش">
         <button id="play" class="icon-button" aria-keyshortcuts="k Space" aria-label="پخش" data-icon="play"></button>
@@ -97,7 +97,7 @@
       <div id="history" role="log" aria-live="polite" aria-label="متن نهایی برنامه" tabindex="0"></div>
     </section>
     <small id="credit" hidden>اثر ویدئویی Wikitongues و Tushar Rakheja با مجوز <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></small>
-    <details><summary>کلیدهای میان‌بر</summary><span>پخش یا مکث <kbd>K</kbd>، صدا <kbd>M</kbd>، زیرنویس <kbd>C</kbd>، تمام‌صفحه <kbd>F</kbd></span></details>
+    <details id="shortcuts"><summary>کلیدهای میان‌بر</summary><span>پخش یا مکث <kbd>K</kbd>، صدا <kbd>M</kbd>، زیرنویس <kbd>C</kbd>، تمام‌صفحه <kbd>F</kbd></span></details>
   </section>
 
   <section id="directory" aria-labelledby="stations" hidden>
@@ -107,7 +107,6 @@
     </div>
     <div id="category" class="rail" role="group" aria-label="دسته‌بندی شبکه‌ها"></div>
     <div class="directory-options"><label id="onlyAvailable" hidden><input type="checkbox" id="available"> پخش در رسا</label></div>
-    <p id="guide" hidden>«سایت شبکه» در زبانه‌ای تازه باز می‌شود. زیرنویس فارسی در پخش‌کنندهٔ رسا در دسترس است.</p>
     <div id="channels"></div>
     <div id="empty" hidden><p></p><button class="secondary" id="reset">نمایش همهٔ شبکه‌ها</button></div>
   </section>

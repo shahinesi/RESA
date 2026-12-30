@@ -5,7 +5,18 @@ const logoFiles = {
   tv1: 'tv1.svg', tv2: 'tv2.svg', tv3: 'tv3.svg', tv4: 'tv4.svg',
   news: 'news.webp', irinn2: 'irinn2.webp', sport: 'sport.webp', pooya: 'pooya.webp',
   nasim: 'nasim.svg', namayesh: 'namayesh.svg',
+  amoozesh: 'amoozesh.svg', mostanad: 'mostanad.svg', uhd: 'uhd.webp',
+  omid: 'omid.svg', tamasha: 'tamasha.webp', tehran: 'tehran.svg',
+  'ifilm-fa': 'ifilm.webp', ifilmen: 'ifilm.webp', ifilmdari: 'ifilm.webp', ifilmarabic: 'ifilm.webp',
+  alborz: 'alborz.svg', esfahan: 'esfahan.svg', eshragh: 'eshragh.svg',
+  aflak: 'aflak.webp', taban: 'taban.svg', mazandaran: 'mazandaran.svg',
+  hispan: 'hispan.svg', 'alalam-syria': 'alalam-syria.webp',
 } as const
+const shortMarks = new Map(Object.entries({
+  azarbayjan: 'آذغ', khorasanjonoobi: 'خ‌ج', khorasanrazavi: 'خ‌ر', khorasanshomali: 'اترک',
+  khalijefars: 'خلیج', nesfejahan: 'ن‌ج', alalam: 'العالم', 'alalam-syria': 'سوریه',
+  sahar1: 'آذری', sahar2: 'اردو', sahar3: 'کردی', sahar4: 'بالکان', saharafghan: 'افغان',
+}))
 
 export function officialLink(channel: Channel) {
   try {
@@ -22,10 +33,15 @@ export function stationMark(channel: Channel, eager = false) {
     delete art.dataset.mark
     const brand = document.createElement('span')
     brand.className = 'fallback-mark'
-    brand.innerHTML = icon(recordingSource(channel) ? 'film' : 'tv')
-    const name = document.createElement('b')
-    name.textContent = channel.name.replace(/^شبکه\s+/, '')
-    brand.append(name)
+    if (recordingSource(channel)) brand.innerHTML = icon('film')
+    else {
+      const name = channel.name.replace(/^شبکه\s+/, '')
+      const words = name.split(/[\s-]+/).filter(Boolean)
+      brand.textContent = shortMarks.get(channel.id) ??
+        (name.length <= 6 ? name : words.length > 1 ? words.map(word => word[0]).slice(0, 3).join('‌') : name.slice(0, 4))
+      art.dataset.wordmark = String([...channel.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4)
+      art.title = 'نشان نوشتاری رسا برای ' + channel.name
+    }
     art.replaceChildren(brand)
   }
   if (Object.prototype.hasOwnProperty.call(logoFiles, channel.id)) {
@@ -45,40 +61,24 @@ export function stationMark(channel: Channel, eager = false) {
 export function station(entry: Entry, favorite: boolean, active: boolean, toggleFavorite: (item: HTMLElement) => void, eager: boolean) {
   const {channel} = entry
   const live = playable(entry)
-  const reference = officialLink(channel)
   const item = document.createElement('article')
-  const destination = live ? '#watch/' + channel.id : reference
-  const link = destination ? document.createElement('a') : document.createElement('div')
+  const link = document.createElement('a')
   link.className = live ? 'station ready' : 'station'
   link.dataset.channel = channel.id
+  link.href = '#watch/' + channel.id
   if (active) link.setAttribute('aria-current','true')
-  if (link instanceof HTMLAnchorElement && destination) {
-    link.href = destination
-    if (!live) {
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-    }
-  }
   const name = document.createElement('span')
   name.className = 'station-title'
   const title = document.createElement('strong')
   title.dir = 'auto'
   title.textContent = channel.name
   const detail = document.createElement('small')
-  const externalOnly = !channel.enabled && channel.authorization === 'requires_authorization' &&
-    channel.compatibility !== 'unsupported' && !!reference
-  detail.textContent = externalOnly ? channel.category : label(entry)
+  detail.textContent = channel.enabled ? label(entry) : channel.category
   detail.classList.toggle('live-label', live && !recordingSource(channel))
   name.append(title, detail)
   const action = document.createElement('span')
   action.className = 'action'
-  if (destination) action.innerHTML = live ? icon('play') + 'تماشا' : icon('external') + 'سایت شبکه'
-  if (reference && !live) {
-    const newTab = document.createElement('span')
-    newTab.className = 'sr-only'
-    newTab.textContent = '، زبانهٔ جدید'
-    action.append(newTab)
-  }
+  action.innerHTML = live ? icon('play') + 'تماشا' : icon('left') + 'جزئیات'
   link.append(stationMark(channel, eager), name, action)
   const heart = document.createElement('button')
   heart.className = 'icon-button fav'

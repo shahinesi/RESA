@@ -14,7 +14,9 @@ const files = ['index.html', 'artwork.html', 'manifest.webmanifest', 'mark.svg',
   'milad.webp', 'milad-small.webp', ...(await readdir('public/stations')).map(name=>'stations/'+name),
   ...(await readdir('dist/assets')).filter(f=>!f.startsWith('hls')).map(f=>'assets/'+f)]
 const hash = createHash('sha256')
+const worker = await readFile('worker.js','utf8')
+hash.update(worker)
 for (const file of files) hash.update(await readFile('dist/'+file))
 await writeFile('dist/sw.js',
   'const version="resa-shell-'+hash.digest('hex').slice(0,16)+'", files='+JSON.stringify(files.map(file=>'/'+file))+'\n'+
-  await readFile('worker.js','utf8'))
+  worker)

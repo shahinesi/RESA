@@ -36,7 +36,9 @@ export function remote(back:()=>void){
     for(const node of choices){
       if(node===active||node.matches('.skip')||!node.getClientRects().length) continue
       if(active===document.body||active.tabIndex<0){
-        target=scope.querySelector<HTMLElement>('#player:not([hidden]) #play:enabled,#home:not([hidden]) #feature')??node
+        target=scope.querySelector<HTMLElement>('#player:not([hidden]) #controls:not([hidden]) #play:enabled')
+          ?? scope.querySelector<HTMLElement>('#player:not([hidden]) .watch-heading a,#home:not([hidden]) #feature')
+          ?? node
         break
       }
       // A horizontal rail has off-screen siblings. Move vertically to visible targets only.

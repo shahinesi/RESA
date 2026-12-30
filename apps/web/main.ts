@@ -174,7 +174,10 @@ function directory(){
   const view=document.body.dataset.view
   const section=focus.closest('.rail,#channels')
   if(view==='watch'){
-    el('switches').replaceChildren(...entries.filter(e=>playable(e)&&e.channel.id!==current?.id).map(e=>card(e)))
+    const choices=entries.filter(e=>playable(e)&&e.channel.id!==current?.id)
+    el('switches').replaceChildren(...choices.map(e=>card(e)))
+    el('switch').hidden=!choices.length
+    if(!choices.length) switchPanel(false)
   }else if(view==='home'){
     feature()
     const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
@@ -191,7 +194,6 @@ function directory(){
     const matches=entries.filter(e=>(!favoritesOnly||favorites.has(e.channel.id))&&
       (!input('available').checked||playable(e))&&match(e,input('search').value,category))
     el('count').textContent=entries.length?persian.format(matches.length)+' شبکه':''
-    el('guide').hidden=!matches.some(e=>!playable(e)&&officialLink(e.channel))
     el('channels').replaceChildren(...matches.map((e,i)=>card(e,i<8)))
     el('empty').hidden=matches.length>0||!el('loading').hidden||!el('failure').hidden
     el('empty').querySelector('p')!.textContent=favoritesOnly&&!favorites.size?'با زدن قلب، شبکه‌های دلخواهتان را اینجا نگه دارید.':'شبکه‌ای پیدا نشد.'
@@ -237,8 +239,9 @@ function playbackLabel(entry:Entry) {
 }
 function state() {
   const active=entries.find(e=>e.channel.id===current?.id)
+  if(!active||!selectable(active)) return
   const channelState=active?.state
-  if(active) playbackLabel(active)
+  playbackLabel(active)
   statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
     channelState && ['reconnecting','degraded','offline'].includes(channelState) ? healthLabels[channelState] :
     stage.classList.contains('waiting') && video.readyState<3 ? 'در حال دریافت تصویر…' :
@@ -300,6 +303,7 @@ async function select(c:Channel, attempt=0) {
   current=c
   stage.classList.remove('waiting','quiet')
   const entry=entries.find(e=>e.channel.id===c.id)
+  const available=!!entry&&selectable(entry)
   if(entry) playbackLabel(entry)
   socket?.close()
   hls?.destroy()
@@ -321,22 +325,26 @@ async function select(c:Channel, attempt=0) {
   directory()
   el('name').textContent=c.name
   el('watchMark').replaceChildren(stationMark(c,true))
+  el('watchMark').hidden=!available
+  const idleMark=el('idleMark')
+  idleMark.hidden=available
+  idleMark.replaceChildren(...(available?[]:[stationMark(c,true)]))
+  stage.classList.toggle('unavailable',!available)
+  for(const id of ['controls','toggle','transcript','shortcuts']) el(id).hidden=!available
+  statusText.textContent=''
   video.setAttribute('aria-label',c.name)
   const ref=el<HTMLAnchorElement>('source')
   el('credit').hidden=c.playback!=='/demo/film/index.m3u8'
-  ref.innerHTML=icon('external')+(recordingSource(c)?'منبع ویدئو':'سایت شبکه')
+  ref.innerHTML=icon('external')+(recordingSource(c)?'منبع ویدئو':'صفحهٔ رسمی')
   const reference=officialLink(c)
   if(reference) ref.href=reference
   else ref.removeAttribute('href')
   ref.hidden=!reference
-  if (entry?.state==='capacity') {
-    message('ظرفیت پردازش تکمیل است','این شبکه در فهرست پخش فعال سرور قرار نگرفته است.')
-    statusText.textContent=healthLabels.capacity
-    return
-  }
-  if (!c.enabled || !c.playback) {
-    message('پخش این شبکه در دسترس نیست', reference?'صفحهٔ شبکه را از پیوند بالای پخش‌کننده باز کنید.':'')
-    statusText.textContent='زیرنویس در دسترس نیست'
+  if (!available || !c.playback) {
+    if(stage.classList.contains('theater')) theater(false)
+    if(document.fullscreenElement===stage) void document.exitFullscreen()
+    const title=entry && ['capacity','unsupported'].includes(entry.state??'') ? label(entry) : 'پخش این شبکه در دسترس نیست'
+    message(title,c.authorization==='requires_authorization'?'هنوز مجوز پخش این شبکه دریافت نشده است.':'')
     return
   }
   message('در حال اتصال به شبکه…','')
@@ -465,7 +473,7 @@ video.onvolumechange=()=>{
   input('volume').value=String(video.muted?0:video.volume)
 }
 document.addEventListener('keydown',e=>{
-  if(el('player').hidden||settings.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat||
+  if(el('player').hidden||el('controls').hidden||settings.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat||
      (e.target as Element).closest('input,select,textarea,[contenteditable]')) return
   if(e.code==='Space'&&(e.target as Element).closest('a,button,summary')) return
   const id:Record<string,string>={Space:'play',KeyK:'play',KeyM:'sound',KeyC:'cc',KeyF:el('exit').hidden?'expand':'exit'}
@@ -500,7 +508,7 @@ remote(()=>{
 })
 function navigate(){
   const hash=location.hash
-  const next=entries.find(e=>hash==='#watch/'+e.channel.id && selectable(e))
+  const next=entries.find(e=>hash==='#watch/'+e.channel.id)
   const browse=/^#(favorites|directory|watch)(\/|$)/.test(hash)&&!next
   favoritesOnly=hash==='#favorites'
   document.body.dataset.view=next?'watch':browse?'directory':'home'
@@ -515,7 +523,7 @@ function navigate(){
     else a.removeAttribute('aria-current')
   }
   if(next){
-    if(current?.id!==next.channel.id) void select(next.channel)
+    if(current!==next.channel) void select(next.channel)
     el('name').focus({preventScroll:true})
   }else{
     if(current){
@@ -582,6 +590,8 @@ async function refreshHealth(){
     el('offline').hidden=false
     states={}
   }
+  const active=enabled.find(e=>e.channel.id===current?.id)
+  const wasSelectable=active&&selectable(active)
   let changed=false
   for(const entry of enabled){
     const value=states[entry.channel.id]??'offline'
@@ -593,8 +603,11 @@ async function refreshHealth(){
   }
   if(changed){
     entries.sort((a,b)=>rank(a)-rank(b))
-    directory()
-    if(current) state()
+    if(active && wasSelectable!==selectable(active)) void select(active.channel)
+    else {
+      directory()
+      if(current) state()
+    }
   }
 }
 function online(){

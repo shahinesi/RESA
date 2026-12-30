@@ -4,7 +4,8 @@ export type Channel = {
 }
 export type Entry = {channel:Channel; live:boolean; state?:string}
 export const recordingSource = (c:Channel) => c.playback?.startsWith('/demo/') || c.playback==='/mana/index.m3u8'
-export const selectable = (e:Entry) => e.channel.enabled && !!e.channel.playback && !['capacity','unsupported'].includes(e.state??'')
+export const selectable = (e:Entry) => e.channel.enabled && !!e.channel.playback &&
+  e.channel.compatibility!=='unsupported' && !['capacity','unsupported'].includes(e.state??'')
 export const playable = (e:Entry) => selectable(e) && e.live && e.state==='live'
 export const genres = ['سراسری','فیلم و سرگرمی','ورزشی','مستند','خبری','کودک و نوجوان','آموزشی','معارفی','استانی','برون‌مرزی']
 export const healthLabels:Record<string,string> = {
