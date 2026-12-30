@@ -1,6 +1,7 @@
 import {icon} from './visuals'
 import {remote} from './remote'
 import {genres,playable,selectable,healthLabels,label,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
+import {officialLink,station,stationMark} from './station'
 import {CaptionQueue, type Cue} from './continuity'
 import {ageMs,handoffMs,visibleText,waitingForClock,canAnnounce} from './timing'
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -9,6 +10,7 @@ const video = document.querySelector('video')!
 const stage = el('stage')
 const caption = document.querySelector('#caption span')!
 const log = el('history')
+const transcript = el('transcript')
 const statusText = el('state')
 const persian = new Intl.NumberFormat('fa-IR')
 const settings = document.querySelector('dialog')!
@@ -21,15 +23,31 @@ const storage = {
   write(key: string, value: string) { try { localStorage.setItem('resa.'+key, value) } catch { /* private browsing */ } }
 }
 let captions = storage.read('cc') !== 'false'
-log.hidden = storage.read('history') === 'false'
+// Keep the live region available to assistive technology while the visual history is closed.
+function showTranscript(show: boolean) {
+  transcript.classList.toggle('sr-only', !show)
+  log.tabIndex = show ? 0 : -1
+  el('toggle').setAttribute('aria-expanded', String(show))
+}
+showTranscript(storage.read('history') !== 'false')
 function buttons() {
   el('cc').setAttribute('aria-pressed',String(captions))
-  el('toggle').setAttribute('aria-expanded',String(!log.hidden))
 }
 buttons()
 el('cc').onclick = () => { captions = !captions; storage.write('cc',String(captions)); buttons(); render() }
-el('toggle').onclick = () => { log.hidden = !log.hidden; storage.write('history',String(!log.hidden)); buttons() }
-el('customize').onclick=el('mobileOptions').onclick=el('options').onclick=el('prefs').onclick = () => settings.showModal()
+el('toggle').onclick = () => {
+  const show = transcript.classList.contains('sr-only')
+  showTranscript(show)
+  storage.write('history',String(show))
+}
+el('customize').onclick=el('mobileOptions').onclick=el('options').onclick=el('prefs').onclick = () => {
+  if(document.fullscreenElement === stage || stage.classList.contains('theater')) stage.append(settings)
+  settings.showModal()
+}
+document.querySelector<HTMLAnchorElement>('.skip')!.onclick = event => {
+  event.preventDefault()
+  el('content').focus()
+}
 function apply() {
   const high = input('contrast').checked
   const css = document.documentElement.style
@@ -41,7 +59,9 @@ function apply() {
   css.setProperty('--bg',high ? '#000' : input('background').value+Math.round(Number(input('opacity').value)*2.55).toString(16).padStart(2,'0'))
   el('caption').dataset.pos = input('position').value
   for (const [k,u] of [['size',' پیکسل'],['opacity','٪'],['delay',' ثانیه']]) {
-    el(k+'Val').textContent = persian.format(Number(input(k).value))+u
+    const value=persian.format(Number(input(k).value))+u
+    el(k+'Val').textContent=value
+    input(k).setAttribute('aria-valuetext',value)
   }
 }
 for (const node of settings.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) {
@@ -82,9 +102,11 @@ function feature(){
   const link=el<HTMLAnchorElement>('feature')
   const top=entries.find(playable)
   link.href=top?'#watch/'+top.channel.id:'#directory'
-  link.innerHTML=top?icon('play')+(recordingSource(top.channel)?'تماشای نمونه':'تماشای زنده'):icon('tv')+'دیدن شبکه‌ها'
-  el('featuredNote').textContent=top?label(top)+' · '+top.channel.name:'تماشا از طریق سایت رسمی شبکه‌ها'
+  link.innerHTML=top?icon('play')+(recordingSource(top.channel)?'تماشای نمونه':'تماشای زنده'):icon('tv')+'انتخاب شبکه'
+  el('featuredNote').hidden=!top
+  el('featuredNote').textContent=top?top.channel.name:''
 }
+const topicIcons = ['tv','film','ball','peaks','radio','star','book','wave','grid','globe'] as const
 function filters(){
   const group=el('category')
   const categories=new Set(entries.map(e=>e.channel.category))
@@ -106,13 +128,13 @@ function filters(){
     const tile=document.createElement('a')
     tile.href='#directory/'+index
     tile.className='genre'
-    if(index<9) tile.style.backgroundPosition=(index%3*50)+'% '+(Math.floor(index/3)*50)+'%'
-    else {tile.classList.add('world');tile.innerHTML=icon('globe')}
+    tile.innerHTML=icon(topicIcons[index])
     const text=document.createElement('strong')
     text.textContent=name
     tile.append(text)
     el('genres').append(tile)
   }
+  el('topics').hidden=!el('genres').childElementCount
   arrows()
 }
 const rail=el('genres')
@@ -122,43 +144,13 @@ function arrows(){
   input('next').disabled=pos+rail.clientWidth>=rail.scrollWidth-2
 }
 rail.onscroll=arrows
-new ResizeObserver(arrows).observe(rail)
+if('ResizeObserver' in window) new ResizeObserver(arrows).observe(rail)
 for(const [id,direction] of [['prev',1],['next',-1]] as const){
   el(id).onclick=()=>rail.scrollBy({left:rail.clientWidth*direction*.8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
-function station(e:Entry){
-  const c=e.channel, ready=playable(e)
-  const item=document.createElement('article')
-  const a=document.createElement('a')
-  a.dataset.channel=c.id
-  a.className='station'+(ready?' ready':'')
-  if(current?.id===c.id) a.setAttribute('aria-current','true')
-  if(ready) a.href='#watch/'+c.id
-  else if(/^https:\/\//.test(c.reference)){
-    a.href=c.reference
-    a.target='_blank'
-    a.rel='noopener noreferrer'
-  }
-  const glyph=document.createElement('span')
-  glyph.className='monogram'
-  glyph.style.setProperty('--tone',String([...c.id].reduce((n,s)=>(n*31+s.charCodeAt(0)*137)%360,0)))
-  glyph.textContent=/^tv[1-9]$/.test(c.id)?persian.format(Number(c.id.slice(2))):c.name.replace(/^شبکه\s*/,'').slice(0,1)
-  if(recordingSource(c)) glyph.innerHTML=icon('film')
-  const title=document.createElement('strong')
-  title.textContent=c.name
-  const badge=document.createElement('small')
-  badge.textContent=c.category===label(e)?c.category:c.category+' · '+label(e)
-  const action=document.createElement('span')
-  action.className='action'
-  if(a.href) action.innerHTML=ready?icon('play')+'تماشا':icon('external')+'سایت رسمی'
-  a.append(glyph,title,badge,action)
-  const fav=document.createElement('button')
-  fav.className='circle fav'
-  fav.innerHTML=icon('heart')
-  fav.setAttribute('aria-label','علاقه‌مندی · '+c.name)
-  fav.dataset.favorite=c.id
-  fav.setAttribute('aria-pressed',String(favorites.has(c.id)))
-  fav.onclick=()=>{
+function card(e:Entry, eager=false) {
+  const c=e.channel
+  return station(e, favorites.has(c.id), current?.id===c.id, item=>{
     const removing=favorites.has(c.id)
     if(removing) favorites.delete(c.id)
     else favorites.add(c.id)
@@ -168,39 +160,50 @@ function station(e:Entry){
       const next=item.nextElementSibling??item.previousElementSibling
       const index=next?.querySelector<HTMLElement>('.fav')?.dataset.favorite
       directory()
-      ;(document.querySelector<HTMLElement>('#channels [data-favorite="'+index+'"]')??el('reset')).focus()
+      const target=index ? document.querySelector<HTMLElement>('#channels [data-favorite="'+CSS.escape(index)+'"]') : null
+      if(target) target.focus()
+      else if(!el('empty').hidden) el('reset').focus()
     }else{
-      document.querySelectorAll('[data-favorite="'+c.id+'"]').forEach(node=>node.setAttribute('aria-pressed',String(!removing)))
+      document.querySelectorAll('[data-favorite="'+CSS.escape(c.id)+'"]').forEach(node=>node.setAttribute('aria-pressed',String(!removing)))
     }
-  }
-  item.append(a,fav)
-  return item
+  },eager)
 }
+const homeStations = ['tv1','tv2','tv3','news','sport','pooya']
 function directory(){
   const focus=document.activeElement as HTMLElement
   const view=document.body.dataset.view
   const section=focus.closest('.rail,#channels')
   if(view==='watch'){
-    el('switches').replaceChildren(...entries.filter(e=>playable(e)&&e.channel.id!==current?.id).map(station))
+    el('switches').replaceChildren(...entries.filter(e=>playable(e)&&e.channel.id!==current?.id).map(e=>card(e)))
   }else if(view==='home'){
     feature()
     const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
     el('recent').hidden=!recent.length
-    el('recents').replaceChildren(...recent.map(station))
-    el('picks').replaceChildren(...entries.filter(e=>e.channel.category===genres[0]).map(station))
+    el('recents').replaceChildren(...recent.map(e=>card(e)))
+    const featured=entries.filter(e=>playable(e)&&!recordingSource(e.channel))
+    const choices=homeStations.flatMap(id=>entries.filter(e=>e.channel.id===id))
+    const picks=[...new Set([...featured,...choices,...entries])].slice(0,6)
+    if(entries.length || el('loading').hidden) el('picks').replaceChildren(...picks.map(e=>card(e,true)))
   }else{
-    const matches=entries.filter(e=>(!favoritesOnly||favorites.has(e.channel.id))&&match(e,input('search').value,category))
-    el('count').textContent=persian.format(matches.length)+' شبکه'
-    el('channels').replaceChildren(...matches.map(station))
-    el('empty').hidden=matches.length>0
+    const available=entries.some(e=>e.channel.enabled)
+    el('onlyAvailable').hidden=!available
+    if(!available) input('available').checked=false
+    const matches=entries.filter(e=>(!favoritesOnly||favorites.has(e.channel.id))&&
+      (!input('available').checked||playable(e))&&match(e,input('search').value,category))
+    el('count').textContent=entries.length?persian.format(matches.length)+' شبکه':''
+    el('guide').hidden=!matches.some(e=>!playable(e)&&officialLink(e.channel))
+    el('channels').replaceChildren(...matches.map((e,i)=>card(e,i<8)))
+    el('empty').hidden=matches.length>0||!el('loading').hidden||!el('failure').hidden
     el('empty').querySelector('p')!.textContent=favoritesOnly&&!favorites.size?'با زدن قلب، شبکه‌های دلخواهتان را اینجا نگه دارید.':'شبکه‌ای پیدا نشد.'
   }
   if(section&&!focus.isConnected){
     const attr=focus.dataset.favorite?'favorite':'channel'
-    section.querySelector<HTMLElement>('[data-'+attr+'="'+focus.dataset[attr]+'"]')?.focus({preventScroll:true})
+    const id=focus.dataset[attr]
+    if(id) section.querySelector<HTMLElement>('[data-'+attr+'="'+CSS.escape(id)+'"]')?.focus({preventScroll:true})
   }
 }
 input('search').oninput=directory
+input('available').onchange=directory
 let searching=false
 el('find').onclick=()=>{
   if(!el('directory').hidden) input('search').focus()
@@ -227,12 +230,18 @@ function message(title:string, detail:string, retry=false) {
   el('retry').hidden=!retry
   caption.textContent=''
 }
+function playbackLabel(entry:Entry) {
+  const kind=el('kind')
+  kind.textContent=playable(entry)&&recordingSource(entry.channel)?'بازپخش':label(entry)
+  kind.classList.toggle('live-label', playable(entry) && !recordingSource(entry.channel))
+}
 function state() {
   const active=entries.find(e=>e.channel.id===current?.id)
   const channelState=active?.state
-  if(active) el('kind').textContent=recordingSource(active.channel)?'بازپخش':label(active)
+  if(active) playbackLabel(active)
   statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
     channelState && ['reconnecting','degraded','offline'].includes(channelState) ? healthLabels[channelState] :
+    stage.classList.contains('waiting') && video.readyState<3 ? 'در حال دریافت تصویر…' :
     waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
@@ -290,7 +299,8 @@ async function select(c:Channel, attempt=0) {
   const gen=++generation
   current=c
   stage.classList.remove('waiting','quiet')
-  el('kind').textContent=recordingSource(c)?'بازپخش':label(entries.find(e=>e.channel.id===c.id)!)
+  const entry=entries.find(e=>e.channel.id===c.id)
+  if(entry) playbackLabel(entry)
   socket?.close()
   hls?.destroy()
   hls=undefined
@@ -310,22 +320,27 @@ async function select(c:Channel, attempt=0) {
   queue=new CaptionQueue()
   directory()
   el('name').textContent=c.name
+  el('watchMark').replaceChildren(stationMark(c,true))
   video.setAttribute('aria-label',c.name)
   const ref=el<HTMLAnchorElement>('source')
   el('credit').hidden=c.playback!=='/demo/film/index.m3u8'
-  ref.href=c.reference
-  ref.hidden=false
-  if (entries.find(e=>e.channel.id===c.id)?.state==='capacity') {
+  ref.innerHTML=icon('external')+(recordingSource(c)?'منبع ویدئو':'سایت شبکه')
+  const reference=officialLink(c)
+  if(reference) ref.href=reference
+  else ref.removeAttribute('href')
+  ref.hidden=!reference
+  if (entry?.state==='capacity') {
     message('ظرفیت پردازش تکمیل است','این شبکه در فهرست پخش فعال سرور قرار نگرفته است.')
     statusText.textContent=healthLabels.capacity
     return
   }
   if (!c.enabled || !c.playback) {
-    message('پخش این شبکه فعال نیست','برای پخش در رسا، منبع رسمی و مجوز استفاده باید تأیید شوند.')
+    message('پخش این شبکه در دسترس نیست', reference?'صفحهٔ شبکه را از پیوند بالای پخش‌کننده باز کنید.':'')
     statusText.textContent='زیرنویس در دسترس نیست'
     return
   }
   message('در حال اتصال به شبکه…','')
+  for(const id of ['play','sound','volume','expand']) input(id).disabled=true
   state()
   let failed=false
   const fail=()=>{
@@ -343,7 +358,7 @@ async function select(c:Channel, attempt=0) {
   video.onloadedmetadata=()=>{
     if(gen!==generation||failed) return
     el('idle').hidden=true
-    el<HTMLButtonElement>('expand').disabled=!document.fullscreenEnabled
+    for(const id of ['play','sound','volume','expand']) input(id).disabled=false
     void video.play().catch(()=>{ if(gen===generation) statusText.textContent='برای شروع، پخش را بزنید' })
   }
   video.hidden=false
@@ -391,31 +406,34 @@ async function select(c:Channel, attempt=0) {
   } catch { if(gen===generation && native) { bufferSeconds=0; shortPlaylist=false; state(); video.src=c.playback } else fail() }
 }
 el('retry').onclick=()=>{if(current) void select(current)}
-function full(){
-  if(document.fullscreenElement) void document.exitFullscreen()
-  else void stage.requestFullscreen().catch(()=>{statusText.textContent='تمام‌صفحه در دسترس نیست'})
+function fullscreenButtons(active: boolean) {
+  wake()
+  el('exit').hidden=!active
+  el('expand').hidden=active
+}
+function theater(active: boolean) {
+  stage.classList.toggle('theater',active)
+  for(const node of document.querySelectorAll<HTMLElement>('.site-header,footer,#player > :not(#stage)')) node.inert=active
+  fullscreenButtons(active)
+}
+async function full(){
+  const active=document.fullscreenElement===stage || stage.classList.contains('theater')
+  const restoreFocus=document.activeElement===el(active?'exit':'expand')
+  if(stage.classList.contains('theater')) theater(false)
+  else if(document.fullscreenElement) await document.exitFullscreen()
+  else {
+    try { await stage.requestFullscreen() }
+    catch { theater(true) }
+  }
+  if(restoreFocus) el(active?'expand':'exit').focus()
 }
 el('expand').onclick=el('exit').onclick=full
-document.onfullscreenchange=()=>{
-  wake()
-  el('exit').hidden=document.fullscreenElement!==stage
-  el('expand').hidden=!el('exit').hidden
-}
+document.onfullscreenchange=()=>fullscreenButtons(document.fullscreenElement===stage)
 function paintButton(id:string, glyph:Parameters<typeof icon>[0], name:string){
   const button=el(id)
   button.innerHTML=icon(glyph)
   button.title=name
   button.setAttribute('aria-label',name)
-}
-function theme(light:boolean){
-  document.documentElement.classList.toggle('light',light)
-  paintButton('theme',light?'moon':'sun',light?'حالت تاریک':'حالت روشن')
-}
-theme(storage.read('theme')==='light')
-el('theme').onclick=()=>{
-  const light=!document.documentElement.classList.contains('light')
-  storage.write('theme',light?'light':'dark')
-  theme(light)
 }
 video.onplaying=()=>{
   if(current){
@@ -424,9 +442,13 @@ video.onplaying=()=>{
     storage.write('recents',JSON.stringify(recents))
   }
   stage.classList.remove('waiting')
+  if(current) state()
   paintButton('play','pause','مکث')
 }
-video.onwaiting=()=>stage.classList.add('waiting')
+video.onwaiting=()=>{
+  stage.classList.add('waiting')
+  if(current) state()
+}
 video.onpause=()=>{
   paintButton('play','play','پخش')
   stage.classList.remove('waiting')
@@ -446,7 +468,7 @@ document.addEventListener('keydown',e=>{
   if(el('player').hidden||settings.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat||
      (e.target as Element).closest('input,select,textarea,[contenteditable]')) return
   if(e.code==='Space'&&(e.target as Element).closest('a,button,summary')) return
-  const id:Record<string,string>={Space:'play',KeyK:'play',KeyM:'sound',KeyC:'cc',KeyF:'expand'}
+  const id:Record<string,string>={Space:'play',KeyK:'play',KeyM:'sound',KeyC:'cc',KeyF:el('exit').hidden?'expand':'exit'}
   if(id[e.code]){e.preventDefault(); el(id[e.code]).click()}
 })
 let idleTimer=0
@@ -462,10 +484,17 @@ stage.addEventListener('focusin',wake)
 stage.addEventListener('focusout',wake)
 video.addEventListener('playing',wake)
 video.addEventListener('pause',wake)
-settings.onclose=wake
+settings.onclose=()=>{
+  if(settings.parentElement===stage) {
+    document.body.append(settings)
+    if(!el('prefs').closest('[hidden]')) el('prefs').focus()
+  }
+  wake()
+}
 document.addEventListener('keydown',()=>{if(current)wake()})
 remote(()=>{
-  if(!el('switches').hidden){ switchPanel(false); el('switch').focus() }
+  if(stage.classList.contains('theater')) void full()
+  else if(!el('switches').hidden){ switchPanel(false); el('switch').focus() }
   else if(current) location.hash='directory'
   else if(location.hash!=='#home') location.hash='home'
 })
@@ -487,9 +516,11 @@ function navigate(){
   }
   if(next){
     if(current?.id!==next.channel.id) void select(next.channel)
-    el('player').focus({preventScroll:true})
+    el('name').focus({preventScroll:true})
   }else{
     if(current){
+      if(stage.classList.contains('theater')) theater(false)
+      if(document.fullscreenElement===stage) void document.exitFullscreen()
       generation++
       current=undefined
       socket?.close()
@@ -504,6 +535,7 @@ function navigate(){
       caption.textContent=''
     }
     input('search').value=''
+    input('available').checked=false
     category=hash.startsWith('#directory/')?genres[Number(hash.split('/')[1])]??'':''
     el('stations').textContent=favoritesOnly?'علاقه‌مندی‌ها':'شبکه‌ها'
     filters()
@@ -519,24 +551,25 @@ function navigate(){
 let retryLoad=0
 async function load(){
   el('reload').hidden=true
+  el('loading').hidden=entries.length>0
   clearTimeout(retryLoad)
   try{
     const res=await fetch('/api/v1/channels',{cache:'no-store',signal:AbortSignal.timeout(8000)})
     if(!res.ok) throw Error()
     entries=await res.json()
     entries.sort((a,b)=>rank(a)-rank(b)||a.channel.id.localeCompare(b.channel.id,'en',{numeric:true}))
-    el('failure').hidden=el('offline').hidden=true
+    el('failure').hidden=el('offline').hidden=el('loading').hidden=true
     navigate()
   }catch{
+    el('loading').hidden=true
     el('failure').hidden=el('reload').hidden=el('offline').hidden=false
     retryLoad=window.setTimeout(()=>void load(),15000)
-    el('featuredNote').textContent='پخش در دسترس نیست'
-    el('genres').replaceChildren()
+    if(!entries.length) navigate()
   }
 }
 el('reload').onclick=()=>void load()
 async function refreshHealth(){
-  if(!el('reload').hidden||document.hidden||!entries.length) return
+  if(!el('failure').hidden||document.hidden||!entries.length) return
   const enabled=entries.filter(e=>e.channel.enabled)
   let states:Record<string,string>
   try{
@@ -603,7 +636,7 @@ function replay(data: HTMLElement) {
   video.src=recording.media
   video.hidden=false
   el('idle').hidden=true
-  el<HTMLButtonElement>('expand').disabled=!document.fullscreenEnabled
+  el<HTMLButtonElement>('expand').disabled=false
   offset=0
   let shown=-1
   function sync() {
@@ -636,5 +669,11 @@ function replay(data: HTMLElement) {
   video.onended=()=>{caption.textContent=''}
 }
 const recording=document.getElementById('resa-recording')
-if (recording && location.protocol==='file:') replay(recording)
-else { setupShell(); window.onhashchange=navigate; void load(); window.setInterval(()=>void refreshHealth(),5000) }
+if (recording && location.protocol==='file:') { el('loading').hidden=true; replay(recording) }
+else {
+  setupShell()
+  if(location.hash) navigate()
+  window.onhashchange=navigate
+  void load()
+  window.setInterval(()=>void refreshHealth(),5000)
+}

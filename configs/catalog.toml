@@ -2,7 +2,7 @@
 id = "tv1"
 name = "شبکه یک"
 category = "سراسری"
-reference = "https://sepehrtv.ir/live/tv1"
+reference = "https://www.tv1.ir/live"
 protocol = "hls"
 enabled = false
 availability = "unavailable"
@@ -10,15 +10,15 @@ authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
+checked_on = "2026-12-30"
 audio = "verified"
-notes = "Prior local player capture only. No permanent URL or rights."
+notes = "Official TV1 page links to the Sepehr player. Prior local playback and caption test only. No permanent URL or rights."
 
 [[channels]]
 id = "tv2"
 name = "شبکه دو"
 category = "سراسری"
-reference = "https://sepehrtv.ir/live/tv2"
+reference = "https://www.tv2.ir/live"
 protocol = "unknown"
 enabled = false
 availability = "unavailable"
@@ -26,9 +26,9 @@ authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
+checked_on = "2026-12-30"
 audio = "unverified"
-notes = "Sepehr lists the station. No approved direct feed."
+notes = "Official TV2 page links to the Sepehr player. No approved direct feed."
 
 [[channels]]
 id = "tv3"
@@ -290,7 +290,7 @@ notes = "Sepehr lists the station. No approved direct feed."
 id = "ifilm-fa"
 name = "شبکه آی‌فیلم فارسی"
 category = "فیلم و سرگرمی"
-reference = "https://sepehrtv.ir/live/ifilmfa"
+reference = "https://fa.ifilmtv.ir/Home/Live"
 protocol = "hls"
 enabled = false
 availability = "unavailable"
@@ -298,7 +298,7 @@ authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
+checked_on = "2026-12-30"
 audio = "verified"
 notes = "Official iFilm HLS candidate. No grant for inclusion."
 

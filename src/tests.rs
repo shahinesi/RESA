@@ -136,7 +136,17 @@ fn official_pages_are_unique_and_not_playback_grants() {
     for station in list.values() {
         let spec = &station.spec;
         assert!(pages.insert(&spec.reference));
-        assert!(spec.reference.starts_with("https://sepehrtv.ir/live/"));
+        let expected = match spec.id.as_str() {
+            "tv1" => Some("https://www.tv1.ir/live"),
+            "tv2" => Some("https://www.tv2.ir/live"),
+            "ifilm-fa" => Some("https://fa.ifilmtv.ir/Home/Live"),
+            _ => None,
+        };
+        if let Some(page) = expected {
+            assert_eq!(spec.reference, page);
+        } else {
+            assert!(spec.reference.starts_with("https://sepehrtv.ir/live/"));
+        }
         assert!(spec.playback.is_none() && !spec.enabled);
         assert!(spec.authorization == crate::registry::Status::RequiresAuthorization);
     }

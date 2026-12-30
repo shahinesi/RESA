@@ -10,7 +10,8 @@ try {
 // Cache only the versioned app shell. Broadcasts and channel status must stay online.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-const files = ['index.html', ...await readdir('public'),
+const files = ['index.html', 'artwork.html', 'manifest.webmanifest', 'mark.svg', 'icon-192.png', 'icon-512.png',
+  'milad.webp', 'milad-small.webp', ...(await readdir('public/stations')).map(name=>'stations/'+name),
   ...(await readdir('dist/assets')).filter(f=>!f.startsWith('hls')).map(f=>'assets/'+f)]
 const hash = createHash('sha256')
 for (const file of files) hash.update(await readFile('dist/'+file))
