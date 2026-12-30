@@ -79,7 +79,7 @@ async fn cancelled_worker_stops_before_loading() {
     let channel = std::sync::Arc::new(Channel::new(spec));
     let stop = tokio_util::sync::CancellationToken::new();
     stop.cancel();
-    supervise(channel.clone(), std::path::PathBuf::new(), stop).await;
+    supervise(channel.clone(), std::path::PathBuf::new(), stop, None).await;
     assert_eq!(channel.metrics().phase, "stopped");
 }
 
@@ -112,7 +112,7 @@ evidence = "review-123"
     };
     let config = format!("{}{}", file("tv1"), file("tv3"));
     let channels = with_overrides(catalog, parse(&config).unwrap());
-    assert_eq!(channels.len(), 10);
+    assert_eq!(channels.len(), 68);
     assert!(channels["tv1"].spec.source.is_some());
     let admitted = admit(&channels, 1);
     assert_eq!(admitted.len(), 1);
@@ -127,4 +127,68 @@ evidence = "review-123"
 fn config_errors_do_not_echo_operator_input() {
     let err = parse("password = 'private_value'").err().unwrap();
     assert!(!format!("{err:?}").contains("private_value"));
+}
+
+#[test]
+fn official_pages_are_unique_and_not_playback_grants() {
+    let list = parse(include_str!("../configs/catalog.toml")).unwrap();
+    let mut pages = std::collections::HashSet::new();
+    for station in list.values() {
+        let spec = &station.spec;
+        assert!(pages.insert(&spec.reference));
+        let expected = match spec.id.as_str() {
+            "tv1" => Some("https://www.tv1.ir/live"),
+            "tv2" => Some("https://www.tv2.ir/live"),
+            "ifilm-fa" => Some("https://fa.ifilmtv.ir/Home/Live"),
+            _ => None,
+        };
+        if let Some(page) = expected {
+            assert_eq!(spec.reference, page);
+        } else {
+            assert!(spec.reference.starts_with("https://sepehrtv.ir/live/"));
+        }
+        assert!(spec.playback.is_none() && !spec.enabled);
+        assert!(spec.authorization == crate::registry::Status::RequiresAuthorization);
+    }
+}
+
+#[test]
+fn language_routing_is_explicit_and_preserves_persian_defaults() {
+    use crate::asr::Language::*;
+    let raw = include_str!("../configs/catalog.toml");
+    let channels = crate::live::catalog(parse(raw).unwrap());
+    for (id, ch) in channels.iter() {
+        let expected = match id.as_str() {
+            "presstv" | "ifilmen" => En,
+            "alalam" | "alalam-syria" | "alkosar" | "ifilmarabic" => Ar,
+            "hispan" => Es,
+            _ => Fa,
+        };
+        assert_eq!(ch.language(), expected, "{id}");
+        assert_eq!(serde_json::to_value(expected).unwrap(), expected.code());
+    }
+    assert_eq!(Ar.model_file(), "ar.tzf");
+    assert_eq!(Es.model_file(), En.model_file());
+    assert_eq!(Fa.model_file(), "fa.tzf");
+    assert!(parse(&raw.replacen("language = \"en\"", "language = \"../file\"", 1)).is_err());
+}
+
+#[test]
+fn native_script_and_language_survive_final_and_replay() {
+    use crate::asr::Language::*;
+    for (language, text, expected) in [
+        (Fa, "علي و كتاب", "علی و کتاب"),
+        (Ar, "علي و كتاب", "علي و كتاب"),
+        (En, "It's live !", "It's live!"),
+        (Es, "¿ Cómo está ?", "¿Cómo está?"),
+    ] {
+        let feed = Feed::new("test");
+        feed.publish(1, Piece::for_language(language, text, 0, 1000, true));
+        let (snapshot, _) = feed.subscribe();
+        let event = &snapshot[0];
+        let wire: serde_json::Value = serde_json::from_str(&event.wire).unwrap();
+        assert_eq!(wire["text"], expected);
+        assert_eq!(wire["language"], language.code());
+        assert_eq!(wire, serde_json::to_value(event).unwrap());
+    }
 }

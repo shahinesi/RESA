@@ -1,159 +1,1094 @@
 [[channels]]
 id = "tv1"
 name = "شبکه یک"
-category = "عمومی"
-reference = "https://sepehrtv.ir/live/tv1"
+category = "سراسری"
+reference = "https://www.tv1.ir/live"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
+checked_on = "2026-12-30"
 audio = "verified"
-notes = "Phase 3.1 observed audio via official player. Direct URL and redistribution permission pending."
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "tv2"
 name = "شبکه دو"
-category = "عمومی"
+category = "سراسری"
 reference = "https://www.tv2.ir/live"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official page embeds Sepehr. Direct HLS, audio and permission pending."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "tv3"
 name = "شبکه سه"
-category = "عمومی"
+category = "سراسری"
 reference = "https://sepehrtv.ir/live/tv3"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official Sepehr player loaded 768 px video via a query-based HLS redirect. No stable direct grant."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "tv4"
+name = "شبکه چهار"
+category = "سراسری"
+reference = "https://sepehrtv.ir/live/tv4"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "nasim"
+name = "شبکه نسیم"
+category = "فیلم و سرگرمی"
+reference = "https://sepehrtv.ir/live/nasim"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "news"
 name = "شبکه خبر"
 category = "خبری"
-reference = "https://sepehrtv.ir/live"
+reference = "https://sepehrtv.ir/live/irinn"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Broadcaster website timed out. No verified direct source or grant."
-
-[[channels]]
-id = "sport"
-name = "شبکه ورزش"
-category = "ورزشی"
-reference = "https://www.varzeshtv.ir/live"
-protocol = "hls"
-enabled = false
-availability = "unavailable"
-authorization = "unverified"
-compatibility = "unverified"
-[channels.source]
-broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official page embeds Sepehr. Direct HLS, audio and permission pending."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "amoozesh"
 name = "شبکه آموزش"
 category = "آموزشی"
-reference = "https://tv7.ir/live"
+reference = "https://sepehrtv.ir/live/amouzesh"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official page embeds Sepehr. Direct HLS, audio and permission pending."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
-id = "pooya"
-name = "شبکه پویا"
-category = "کودک"
-reference = "https://pooyatv.ir/live"
+id = "quran"
+name = "شبکه قرآن"
+category = "معارفی"
+reference = "https://sepehrtv.ir/live/quran"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official page embeds Sepehr. Direct HLS, audio and permission pending."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "mostanad"
 name = "شبکه مستند"
 category = "مستند"
-reference = "https://sepehrtv.ir/live"
+reference = "https://sepehrtv.ir/live/mostanad"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
+availability = "verified"
+authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
 broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Broadcaster site returned a challenge page. No verified direct source or grant."
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "namayesh"
+name = "شبکه نمایش"
+category = "فیلم و سرگرمی"
+reference = "https://sepehrtv.ir/live/namayesh"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "pooya"
+name = "شبکه پویا"
+category = "کودک و نوجوان"
+reference = "https://sepehrtv.ir/live/pouya"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sport"
+name = "شبکه ورزش"
+category = "ورزشی"
+reference = "https://sepehrtv.ir/live/varzesh"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ofogh"
+name = "شبکه افق"
+category = "سراسری"
+reference = "https://sepehrtv.ir/live/ofogh"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "salamat"
+name = "شبکه سلامت"
+category = "آموزشی"
+reference = "https://sepehrtv.ir/live/salamat"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "uhd"
+name = "شبکه پیشران فراتر (4K)"
+category = "سراسری"
+reference = "https://sepehrtv.ir/live/uhd"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "omid"
+name = "شبکه امید"
+category = "کودک و نوجوان"
+reference = "https://sepehrtv.ir/live/omid"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "tamasha"
+name = "شبکه تماشا"
+category = "فیلم و سرگرمی"
+reference = "https://sepehrtv.ir/live/tamasha"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
 
 [[channels]]
 id = "tehran"
 name = "شبکه تهران"
 category = "استانی"
-reference = "https://www.tv5.ir/live"
+reference = "https://sepehrtv.ir/live/tv5"
 protocol = "hls"
 enabled = false
-availability = "unavailable"
-authorization = "unverified"
-compatibility = "unverified"
-[channels.source]
-broadcaster = "IRIB / Sepehr"
-checked_on = "2026-12-29"
-audio = "unverified"
-notes = "Official page embeds Sepehr. Direct HLS, audio and permission pending."
-
-[[channels]]
-id = "ifilm-fa"
-name = "آی‌فیلم فارسی"
-category = "فیلم و سریال"
-reference = "https://fa.ifilmtv.ir/Home/Live"
-protocol = "hls"
-enabled = false
-availability = "unavailable"
+availability = "verified"
 authorization = "requires_authorization"
 compatibility = "unverified"
 [channels.source]
-broadcaster = "IRIB / iFilm"
-checked_on = "2026-12-29"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
 audio = "verified"
-notes = "Official HLS master at https://live.presstv.co.uk/hls/ifilmfa.m3u8 returned 200. H264 and AAC observed. In-app authorization and browser compatibility pending."
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ifilm-fa"
+name = "شبکه آی‌فیلم فارسی"
+category = "فیلم و سرگرمی"
+reference = "https://fa.ifilmtv.ir/Home/Live"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "irinn2"
+name = "شبکه خبر ۲"
+category = "خبری"
+reference = "https://sepehrtv.ir/live/irinn2"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "abadan"
+name = "شبکه آبادان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/abadan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "azarbayjan"
+name = "شبکه آذربایجان غربی"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/radioazarbayjangharbi"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sahand"
+name = "شبکه سهند"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/sahand"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "alborz"
+name = "شبکه البرز"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/alborz"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "esfahan"
+name = "شبکه اصفهان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/esfahan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sabalan"
+name = "شبکه سبلان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/sabalan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ilam"
+name = "شبکه ایلام"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/ilam"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "bushehr"
+name = "شبکه بوشهر"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/bushehr"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "jahanbin"
+name = "شبکه جهان بین"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/jahanbin"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "khorasanjonoobi"
+name = "شبکه خراسان جنوبی"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/khorasanjonoobi"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "khorasanrazavi"
+name = "شبکه خراسان رضوی"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/khorasanrazavi"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "khorasanshomali"
+name = "شبکه خراسان شمالی - اترک"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/khorasanshomali"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "khalijefars"
+name = "شبکه خلیج فارس"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/khalijefars"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "khoozestan"
+name = "شبکه خوزستان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/khoozestan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "eshragh"
+name = "شبکه اشراق"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/eshragh"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "semnan"
+name = "شبکه سمنان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/semnan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "hamoon"
+name = "شبکه هامون"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/hamoon"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "fars"
+name = "شبکه فارس"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/fars"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "qazvin"
+name = "شبکه قزوین"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/qazvin"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "noor"
+name = "شبکه نور"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/noor"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "kordestan"
+name = "شبکه کردستان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/kordestan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "kerman"
+name = "شبکه کرمان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/kerman"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "kermanshah"
+name = "شبکه کرمانشاه"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/kermanshah"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "dena"
+name = "شبکه دنا"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/dena"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "kish"
+name = "شبکه کیش"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/kish"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "golestan"
+name = "شبکه گلستان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/golestan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "baran"
+name = "شبکه باران"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/baran"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "aflak"
+name = "شبکه افلاک"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/aflak"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "taban"
+name = "شبکه یزد"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/taban"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "mazandaran"
+name = "شبکه مازندران"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/mazandaran"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "aftab"
+name = "شبکه آفتاب"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/aftab"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "mahabad"
+name = "شبکه مهاباد"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/mahabad"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "hamedan"
+name = "شبکه همدان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/hamedan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "karoonplus"
+name = "شبکه کارون"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/karoonplus"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "nesfejahan"
+name = "شبکه نصف جهان"
+category = "استانی"
+reference = "https://sepehrtv.ir/live/nesfejahan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "presstv"
+name = "شبکه پرس تی وی"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/presstv"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "en"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "alalam"
+name = "شبکه العالم"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/alalam"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "ar"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ifilmen"
+name = "شبکه آی‌فیلم انگلیسی"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/ifilmen"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "en"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ifilmdari"
+name = "شبکه آی‌فیلم 2"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/ifilmdari"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "ifilmarabic"
+name = "شبکه آی‌فیلم عربی"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/ifilmarabic"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "ar"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sahar1"
+name = "شبکه سحر آذری"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/sahar1"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sahar2"
+name = "شبکه سحر اردو"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/sahar2"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sahar3"
+name = "شبکه سحر کردی"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/sahar3"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "sahar4"
+name = "شبکه سحر بالکان"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/sahar4"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "alkosar"
+name = "شبکه الکوثر"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/alkosar"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "ar"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "saharafghan"
+name = "شبکه سحر افغانستان"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/saharafghan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "hispan"
+name = "شبکه هیسپان"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/hispan"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "es"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."
+
+[[channels]]
+id = "alalam-syria"
+name = "شبکه العالم سوریه"
+category = "برون‌مرزی"
+reference = "https://sepehrtv.ir/live/alalam-syria"
+protocol = "hls"
+enabled = false
+availability = "verified"
+authorization = "requires_authorization"
+compatibility = "unverified"
+[channels.source]
+language = "ar"
+broadcaster = "IRIB / Sepehr"
+checked_on = "2026-12-30"
+audio = "verified"
+notes = "Browser-managed HLS. See docs/live-inventory.csv for dated source and RESA checks."

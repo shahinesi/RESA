@@ -15,7 +15,13 @@
 
 RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read captions over the picture, or open the transcript to catch a line you missed while the program keeps playing.
 
-**Research preview.** You can explore the player and test recognition with recordings. The ten official directory entries require verified playback sources and rights before activation. A local TV1 trial verified caption recovery during a short server restart in Chrome.
+## Watch Iranian TV on macOS
+
+Install Chrome, FFmpeg, Node 22 and Rust, then [install the local models](docs/guide.md#native-persian-recognition). From the repository root run `scripts/live-mac.command`. It opens [TV1 inside RESA](http://127.0.0.1:8080/#watch/tv1). Leave the terminal open. Use Ctrl+C to stop.
+
+Choose another station from the directory or the player. The first selection loads the official player, verifies the live window and fills a 30-second buffer. TinyASR runs locally once per active station. It transcribes the station's configured language without translation. Press TV and iFilm English use English, Al Alam, Al Alam Syria, Al Kawthar and iFilm Arabic use Arabic, and HispanTV uses Spanish. Other stations retain the Persian recognizer. [Language checks in Chrome](docs/benchmarks/live-languages.md)
+
+**Local viewing only.** The 68 sources are available for on-demand checks on loopback. Public redistribution remains unverified. [Per-channel evidence](docs/live-inventory.csv) · [Mac validation and limitations](docs/benchmarks/native-live.md) · [Delayed caption tests](docs/benchmarks/captions-30.md) · [Build instructions](docs/guide.md#local-setup)
 
 ## Watch a local sample
 
@@ -66,9 +72,7 @@ git clone https://github.com/shahinesi/RESA.git
 cd RESA
 ```
 
-Start with the [local setup guide](docs/guide.md#local-setup) to explore the interface without model weights. For recognition, [install the Persian model](docs/guide.md#native-persian-recognition) and follow the [recorded audio workflow](docs/benchmarks/README.md).
-
-Video comes directly from the broadcaster. A single Rust service extracts audio with FFmpeg and shares captions over WebSocket and WebVTT. [Explore the architecture](docs/architecture.md) or [configure an authorized source](docs/guide.md#enabling-a-source).
+Follow the [local setup guide](docs/guide.md#local-setup) to rebuild after an update. With `--live`, an isolated Chrome player receives the broadcast. The application serves a short rolling HLS window locally, extracts timestamped audio and shares captions over WebSocket and WebVTT. [Explore the architecture](docs/architecture.md) or [configure an authorized source](docs/guide.md#enabling-a-source).
 
 ---
 

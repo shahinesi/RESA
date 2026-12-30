@@ -1,5 +1,5 @@
 export type Cue = {
-  event_id: string; version: number; channel_id: string; segment_id: number; epoch: number
+  event_id: string; version: number; channel_id: string; language?: string; segment_id: number; epoch: number
   is_final: boolean; text: string; start_ms: number; end_ms: number; sequence: number
   replay?: boolean; arrival: number
 }

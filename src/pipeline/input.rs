@@ -6,6 +6,19 @@ pub const FILM: &str = "/demo/film/index.m3u8";
 
 pub const LOCAL_TV: &str = "/tv/index.m3u8";
 
+pub(crate) fn local_tv(media: &str) -> bool {
+    media == LOCAL_TV
+        || media
+            .strip_prefix("/live-tv/")
+            .and_then(|s| s.strip_suffix("/index.m3u8"))
+            .is_some_and(|id| {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            })
+}
+
 pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
     (
         "demo-a",
@@ -18,7 +31,7 @@ pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
         "/demo/demo-b/index.m3u8",
     ),
 ];
-pub fn args(media: &str) -> Vec<&str> {
+pub fn args<'a>(media: &'a str, local_playlist: Option<&'a str>) -> Option<Vec<&'a str>> {
     let mut args = vec![
         "-nostdin",
         "-hide_banner",
@@ -33,9 +46,9 @@ pub fn args(media: &str) -> Vec<&str> {
     } else if media == FILM {
         args.push("file");
         "target/product/daniel/index.m3u8"
-    } else if media == LOCAL_TV {
+    } else if local_tv(media) {
         args.push("file");
-        "target/live/hls/index.m3u8"
+        local_playlist?
     } else if media == DEMO_CHANNELS[0].2 {
         args.push("file");
         "target/phase4/media/demo-a/index.m3u8"
@@ -52,7 +65,7 @@ pub fn args(media: &str) -> Vec<&str> {
         ]);
         media
     };
-    if media == LOCAL_TV {
+    if local_tv(media) {
         // Six two-second segments. Read the overlap immediately and then
         // continue at the same four-second distance from the live edge.
         args.extend([
@@ -87,7 +100,7 @@ pub fn args(media: &str) -> Vec<&str> {
         "f32le",
         "pipe:1",
     ]);
-    args
+    Some(args)
 }
 
 #[cfg(test)]
@@ -95,7 +108,7 @@ mod tests {
     use super::*;
     #[test]
     fn recording_is_exact_and_file_only() {
-        let a = args(RECORDING);
+        let a = args(RECORDING, None).unwrap();
         assert!(a.windows(2).any(|v| v == ["-protocol_whitelist", "file"]));
         assert!(
             a.windows(2)
@@ -107,7 +120,7 @@ mod tests {
             "/mana/../index.m3u8",
             "https://example.org/mana/index.m3u8",
         ] {
-            let a = args(other);
+            let a = args(other, None).unwrap();
             assert!(
                 a.windows(2)
                     .any(|v| v == ["-protocol_whitelist", "https,tls,tcp,crypto"])
@@ -115,5 +128,17 @@ mod tests {
             assert!(a.windows(2).any(|v| v == ["-tls_verify", "1"]));
             assert!(a.windows(2).any(|v| v == ["-i", other]));
         }
+    }
+
+    #[test]
+    fn local_tv_uses_only_the_supplied_file() {
+        assert!(args(LOCAL_TV, None).is_none());
+        let path = "/trusted input/index.m3u8";
+        let args = args(LOCAL_TV, Some(path)).unwrap();
+        assert!(
+            args.windows(2)
+                .any(|v| v == ["-protocol_whitelist", "file"])
+        );
+        assert!(args.windows(2).any(|v| v == ["-i", path]));
     }
 }
