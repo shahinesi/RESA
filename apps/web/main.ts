@@ -1,6 +1,6 @@
 import {icon} from './visuals'
 import {remote} from './remote'
-import {genres,playable,selectable,healthLabels,label,localLive,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
+import {captionLanguage,genres,playable,selectable,healthLabels,label,localLive,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
 import {officialLink,station,stationMark} from './station'
 import {CaptionQueue, type Cue} from './continuity'
 import {ageMs,handoffMs,visibleText,waitingForClock,canAnnounce} from './timing'
@@ -22,6 +22,7 @@ const storage = {
   read(key: string) { try { return localStorage.getItem('resa.'+key) } catch { return null } },
   write(key: string, value: string) { try { localStorage.setItem('resa.'+key, value) } catch { /* private browsing */ } }
 }
+let modelUnavailable = false
 let captions = storage.read('cc') !== 'false'
 // Keep the live region available to assistive technology while the visual history is closed.
 function showTranscript(show: boolean) {
@@ -240,7 +241,8 @@ function playbackLabel(entry:Entry) {
 function state() {
   const active=entries.find(e=>e.channel.id===current?.id)
   if(!active||!selectable(active)) return
-  const channelState=active?.state
+  const channelState=active.state
+  const language=captionLanguage(active.channel).name
   playbackLabel(active)
   const label = !connected ? 'در حال اتصال به زیرنویس…' :
     channelState && ['reconnecting','degraded','offline'].includes(channelState) ? healthLabels[channelState] :
@@ -248,10 +250,11 @@ function state() {
     waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     !captions ? 'نمایش زیرنویس خاموش است' :
+    modelUnavailable ? 'مدل زیرنویس '+language+' در دسترس نیست' :
     localLive(active.channel) && !log.childElementCount ?
       cues.some(c=>canAnnounce(c,offset)) ? 'متن نهایی آماده است · در انتظار زمان نمایش' :
-      'در انتظار متن نهایی از گفتار فارسی…' :
-    offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
+      'در انتظار متن نهایی از گفتار '+language+'…' :
+    'زیرنویس '+language+(offset===undefined ? ' · زمان‌بندی تقریبی' : ' · زمان‌بندی پخش')
   if(statusText.textContent!==label) statusText.textContent=label
 }
 const announced = new WeakSet<Cue>()
@@ -280,7 +283,8 @@ function render() {
 }
 video.ontimeupdate=render
 function receive(c:Cue) {
-  if (c.version!==1 || c.channel_id!==current?.id) return
+  if (c.version!==1 || !current || c.channel_id!==current.id ||
+      (c.language && c.language!==captionLanguage(current).code)) return
   c.arrival=performance.now()
   const result=queue.accept(c,bufferSeconds>0)
   if (result==='ignore') return
@@ -321,7 +325,12 @@ async function localWindow(c:Channel, gen:number):Promise<string|undefined> {
         generation++
         return
       }
-      if(playback && phase==='live' && metrics.buffer_seconds>=target) return playback
+      if(playback && phase==='live' && metrics.buffer_seconds>=target) {
+        modelUnavailable=Boolean(metrics.caption_error)
+        if(modelUnavailable) el('transcript').querySelector('.history-empty')!.textContent=
+          'برای دریافت زیرنویس، مدل '+captionLanguage(c).name+' را روی مک نصب و شبکه را دوباره باز کنید.'
+        return playback
+      }
       if(metrics.session && metrics.buffer_seconds<target)
         message('آماده‌سازی پخش با تأخیر',persian.format(metrics.buffer_seconds)+' از '+persian.format(target)+' ثانیه')
       else message(phase==='queued'||phase==='reconnecting'?healthLabels[phase]:'در حال اتصال به شبکه…','')
@@ -333,6 +342,13 @@ async function localWindow(c:Channel, gen:number):Promise<string|undefined> {
 async function select(c:Channel, attempt=0) {
   const gen=++generation
   current=c
+  modelUnavailable=false
+  const language=captionLanguage(c)
+  for(const node of [el('caption'),log]){
+    node.lang=language.code
+    node.dir=language.dir
+  }
+  el('transcript').querySelector('.history-empty')!.textContent='متن نهایی برنامه پس از دریافت اینجا می‌آید.'
   stage.classList.remove('waiting','quiet')
   const entry=entries.find(e=>e.channel.id===c.id)
   const available=!!entry&&selectable(entry)

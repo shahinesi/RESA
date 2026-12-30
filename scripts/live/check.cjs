@@ -1,6 +1,7 @@
 // Test the actual RESA site in installed Chrome. Emit only measurements, no media or transcripts.
 const { chromium } = require('playwright-core')
 const { setTimeout:sleep } = require('node:timers/promises')
+const {hasLetter}=require('./letters.cjs')
 const base = 'http://127.0.0.1:8080/'
 async function watch(page, id, first) {
   const started = Date.now()
@@ -12,7 +13,7 @@ async function watch(page, id, first) {
     ws.on('framereceived', ({payload})=>{
       const c = JSON.parse(payload)
       if (c.channel_id!==id) e.foreign++
-      else if(c.is_final && /[آ-ی]/.test(c.text)){ finals.add(c.text); e.finals++ }
+      else if(c.is_final && hasLetter(c.text,c.language)){ finals.add(c.text); e.finals++ }
     })
   }
   page.on('websocket',onSocket)

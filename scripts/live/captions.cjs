@@ -2,6 +2,7 @@
 const { chromium } = require('playwright-core')
 const { setTimeout: sleep } = require('node:timers/promises')
 const pages = require('./pages.json')
+const {hasLetter} = require('./letters.cjs')
 
 const root = 'http://127.0.0.1:8080/'
 async function status(id) {
@@ -18,6 +19,8 @@ function sample() {
   const rect = span.getBoundingClientRect()
   const box = v.getBoundingClientRect()
   const quality = v.getVideoPlaybackQuality()
+  const overlay=document.querySelector('#caption')
+  const history=document.querySelector('#history')
   const visible = span.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
     document.querySelector('#idle').hidden && !document.hidden &&
     Math.min(rect.right,box.right,innerWidth)>Math.max(rect.left,box.left,0) &&
@@ -25,7 +28,8 @@ function sample() {
   return {time:v.currentTime, frames:quality.totalVideoFrames-quality.droppedVideoFrames,
     dropped:quality.droppedVideoFrames, bytes:v.webkitAudioDecodedByteCount, rms:window.signal(),
     text:visible?span.textContent:'', history:document.querySelector('#history').childElementCount,
-    hidden:document.hidden, width:v.videoWidth}
+    hidden:document.hidden, width:v.videoWidth, lang:overlay.lang, dir:getComputedStyle(span).direction,
+    historyLang:history.lang, historyDir:getComputedStyle(history).direction}
 }
 
 async function watch(browser, id, duration) {
@@ -40,14 +44,18 @@ async function watch(browser, id, duration) {
     socket.on('framereceived', ({payload})=>{
       const c = JSON.parse(payload)
       if (c.channel_id!==id) { e.foreign++; return }
-      if (!/(?=\p{Script=Arabic})\p{Letter}/u.test(c.text) || events.has(c.event_id)) return
+      if (c.language!==e.language) { e.languageErrors++; return }
+      if (!hasLetter(c.text, e.language) || events.has(c.event_id)) return
       events.add(c.event_id)
       if (c.is_final) { finals.add(c.text); e.finals++ }
       else e.partials++
     })
   })
   try {
-    const before = (await status(id)).metrics
+    const {metrics:before,language}=await status(id)
+    e.language=language
+    e.languageErrors=0
+    e.dir=language==='en'||language==='es'?'ltr':'rtl'
     await page.addInitScript(()=>localStorage.setItem('resa.finalOnly','true'))
     await page.goto(url)
     await page.locator('#name').click()
@@ -60,6 +68,7 @@ async function watch(browser, id, duration) {
         return e
       }
     } while(!await page.evaluate(()=>document.querySelector('video').readyState>=2))
+    if(s.metrics.caption_error) { e.error=s.metrics.caption_error; return e }
     e.window=s.metrics.buffer_seconds
     e.startMs=Date.now()-started
     await page.evaluate(async()=>{
@@ -85,6 +94,8 @@ async function watch(browser, id, duration) {
     while(Date.now()-begin<(duration+60)*1000){
       await sleep(250)
       const row=await page.evaluate(sample)
+      if(row.lang!==e.language || row.historyLang!==e.language ||
+          row.dir!==e.dir || row.historyDir!==e.dir) { e.error='language_markup'; break }
       if(page.url()!==url) { e.error='navigation'; break }
       if(row.time<last.time) {
         e.backstepMs=Math.round(1000*(last.time-row.time))
@@ -117,6 +128,7 @@ async function watch(browser, id, duration) {
       if(row.time-start.time>=duration) break
     }
     const after=await status(id)
+    if(e.languageErrors || after.language!==language) e.error='language_mismatch'
     Object.assign(e,{distinct:shown.size,history:last.history,secondsPlayed:+(last.time-start.time).toFixed(2),
       frames:last.frames-start.frames,dropped:last.dropped-start.dropped,audioBytes:last.bytes-start.bytes,
       audioMs:after.metrics.audio_ms-before.audio_ms,late:after.metrics.late_frames-before.late_frames,

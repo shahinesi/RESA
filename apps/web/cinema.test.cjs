@@ -41,3 +41,13 @@ test('a local selection opens a session without claiming live or public rights',
  assert.equal(label({...local,state:'pending_authorization'}),'در انتظار مجوز')
  assert(playable({...local,state:'live',live:true}))
 })
+test('caption language and direction follow the channel, including a return to Persian',()=>{
+ const {captionLanguage}=require(process.env.RESA_CATALOG_JS)
+ for(const [language,dir] of [['en','ltr'],['ar','rtl'],['es','ltr'],['fa','rtl']]){
+   const info=captionLanguage({...channel,source:{language}})
+   assert.equal(info.code,language)
+   assert.equal(info.dir,dir)
+   assert.ok(info.name)
+ }
+ assert.deepEqual(captionLanguage(channel),{code:'fa',name:'فارسی',dir:'rtl'})
+})

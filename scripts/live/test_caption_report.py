@@ -20,6 +20,11 @@ class CaptionReportTests(unittest.TestCase):
         self.assertEqual(self.result(sessionChanged=True), "incomplete")
         self.assertEqual(self.result(hidden=356), "incomplete")
         self.assertEqual(self.result(foreign=1), "wrong_channel")
+        self.assertEqual(self.result(languageErrors=1), "wrong_language")
+
+    def test_wrong_model_or_text_direction_cannot_qualify(self):
+        self.assertEqual(classify({"language": "fa", "dir": "rtl"}, "ar"), "wrong_language")
+        self.assertEqual(classify({"language": "en", "dir": "rtl"}, "en"), "wrong_language")
 
     def test_separates_signal_recognition_and_display(self):
         self.assertEqual(self.result(signal=0), "no_signal")

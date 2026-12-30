@@ -1,6 +1,11 @@
+const languages = {fa:'فارسی',en:'انگلیسی',ar:'عربی',es:'اسپانیایی'}
 export type Channel = {
-  id:string; name:string; category:string; reference:string
+  source?:{language?:keyof typeof languages}; id:string; name:string; category:string; reference:string
   enabled:boolean; on_demand?:boolean; playback?:string|null; availability:string; authorization:string; compatibility:string
+}
+export function captionLanguage(channel:Channel){
+  const code=channel.source?.language ?? 'fa'
+  return {code, name:languages[code], dir:code==='en'||code==='es'?'ltr':'rtl'}
 }
 export type Entry = {channel:Channel; live:boolean; state?:string}
 export const localLive = (c:Channel) => c.on_demand===true
