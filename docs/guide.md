@@ -25,24 +25,19 @@ One Rust 2024 application uses Tokio, Axum, Tower HTTP, Serde and structured tra
 
 Use Rust 1.91 or a compatible newer stable toolchain with rustfmt and clippy, Git, FFmpeg with HTTPS/HLS, Node 22.22 and npm. Python 3 is only needed for evaluation. Docker Compose v2 is optional. Run commands from the repository root.
 
-The initial source delivery lacks generated lockfiles. On a connected development machine generate them once, inspect the resolved graph and advisories, and commit reviewed lockfiles before a reproducible build. Do not regenerate them on normal installs.
-
-```sh
-cargo generate-lockfile
-npm --prefix apps/web install --package-lock-only --ignore-scripts --no-audit --no-fund
-cargo tree --locked
-npm --prefix apps/web audit
-```
-
-After reviewing dependencies:
+For native live TV install Google Chrome, a macOS FFmpeg build with VideoToolbox, and the [Persian models](#native-persian-recognition). Run these commands on a new checkout and after source or dependency updates.
 
 ```sh
 npm --prefix apps/web ci --ignore-scripts
+npm --prefix scripts/live ci --ignore-scripts
 npm --prefix apps/web run build
-cargo run --locked --release --bin resa
+cargo build --locked --release --bin resa
+target/release/resa --live
 ```
 
-Visit http://127.0.0.1:8080. For hot reload, leave Rust running and use `npm --prefix apps/web run dev` in a second terminal. Vite proxies /api including WebSocket upgrades. For separate static hosting serve apps/web/dist and reverse proxy /api on the same origin. Preserve Host. Never point RESA_WEB at the repository root.
+Open [TV1](http://127.0.0.1:8080/#watch/tv1). For subsequent starts use `scripts/live-mac.command`. The shortcut uses the existing build when present. Stop with Ctrl+C. The default one-slot limit queues a different station if someone else is still watching. When switching, allow three seconds for the previous channel to release its slot. Chrome may require a click to enable sound.
+
+To explore the directory without a producer, run the binary without flags. Visit http://127.0.0.1:8080. For hot reload, leave Rust running and use `npm --prefix apps/web run dev` in a second terminal. Vite proxies /api including WebSocket upgrades. For separate static hosting serve apps/web/dist and reverse proxy /api on the same origin. Preserve Host. Never point RESA_WEB at the repository root.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -75,7 +70,7 @@ The pinned rlib exposes Models::load_file and Session::new with language fa. A d
 
 ## Enabling a source
 
-The research targets [Sepehr](https://sepehr.irib.ir/) and [IRIB Live](https://www.live.irib.ir/) could not be inspected from the implementation environment. The shared portal reference is a research lead. It is neither a verified per-channel page nor a media manifest. No private endpoints were used.
+The steps below are for separately licensed public sources. The native `--live` mode always binds to loopback, ignores public overrides and gets fresh player sessions on demand. See the [channel inventory](live-inventory.csv) and [validation report](benchmarks/native-live.md).
 
 1. Obtain permission for direct playback, audio ingestion, transcription and caption publication. Verify geography, terms, CORS on every resource, TLS, rendition timelines and a continuous audio track. Record reviewer, date, scope, expiry and evidence in a private register.
 2. Copy the example with `cp -n configs/channels.example.toml configs/local.toml`. In one entry set reference to the reviewed official page, playback to its authorized direct public HTTPS HLS URL and evidence to a non-secret review identifier. Set protocol to hls. Signed, query-bearing, private and DRM inputs are outside this version.

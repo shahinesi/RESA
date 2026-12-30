@@ -7,7 +7,7 @@
 - [x] 8 Release checks, accessibility, browser evidence and delivery
 
 [Measurements and reproduction](benchmarks/product.md) · [Sources](channel-sources.md) · [Staging](staging.md)
-- [ ] Obtain explicit in-app rights and validate playback for live stations. No broadcast is enabled.
+- [ ] Obtain explicit in-app rights and validate playback for live stations. Public redistribution remains disabled. See the [subsequent native TV results](benchmarks/native-live.md).
 - [ ] Run image build, container and rollback tests on a host with Docker Engine.
 - [ ] Validate with VoiceOver and a physical mobile device.
 
@@ -20,3 +20,9 @@
 - [x] Check installability and offline recovery on Chrome. Run regression tests and single-viewer switching.
 - [ ] Product owner visual approval before any merge.
 - [ ] Source-specific licensing, end-to-end live validation and hardware TV testing.
+
+## Local live TV · feat/native-live-tv
+
+- [x] Recovered the signed-out Chrome producer, added on-demand channel sessions and checked all 68 channels in RESA.
+- [x] Measured the default TV1 delay, audio, caption delivery, recovery and sharing on Apple M1. [Report](benchmarks/native-live.md) · [Inventory](live-inventory.csv)
+- [ ] Obtain source-specific redistribution authorization before enabling any public station.
