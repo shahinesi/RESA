@@ -79,7 +79,7 @@ async fn cancelled_worker_stops_before_loading() {
     let channel = std::sync::Arc::new(Channel::new(spec));
     let stop = tokio_util::sync::CancellationToken::new();
     stop.cancel();
-    supervise(channel.clone(), std::path::PathBuf::new(), stop).await;
+    supervise(channel.clone(), std::path::PathBuf::new(), stop, None).await;
     assert_eq!(channel.metrics().phase, "stopped");
 }
 

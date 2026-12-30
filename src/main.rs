@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+use anyhow::Context;
 use resa::{api, pipeline, registry};
 use std::{env, path::PathBuf, sync::Arc};
 use tokio_util::sync::CancellationToken;
@@ -9,15 +10,22 @@ fn setting(k: &str, default: &str) -> String {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
-    let mode = env::args().nth(1);
+    let mut args = env::args().skip(1);
+    let mode = args.next();
     let film = mode.as_deref() == Some("--local-film");
     let demo = film || mode.as_deref() == Some("--local-demo");
     let tv = mode.as_deref() == Some("--local-tv");
     let recorded = mode.as_deref() == Some("--mana");
-    let dir = if tv {
-        "target/live/hls"
+    let local_tv = if tv {
+        let dir = PathBuf::from(args.next().unwrap_or_else(|| "target/live/hls".into()));
+        anyhow::ensure!(args.next().is_none(), "usage: resa --local-tv [HLS_DIR]");
+        let dir = dir
+            .canonicalize()
+            .context("local TV feed directory is missing")?;
+        pipeline::check_local_tv_playlist(&dir.join("index.m3u8"))?;
+        Some(dir)
     } else {
-        "target/phase31/stream"
+        None
     };
     let catalog = || -> anyhow::Result<_> {
         let path = setting("RESA_CATALOG", "configs/catalog.toml");
@@ -56,13 +64,36 @@ async fn main() -> anyhow::Result<()> {
             channels.insert(id.into(), Arc::new(registry::Channel::new(spec)));
         }
         (Arc::new(channels), "127.0.0.1:8080".to_owned())
-    } else if recorded || tv {
+    } else if tv {
+        let mut channels = (*catalog()?).clone();
+        let mut spec = channels
+            .get("tv1")
+            .context("local TV mode needs tv1 in the catalog")?
+            .spec
+            .clone();
+        // Keep the public catalog visible without starting any other ingest workers.
+        for channel in channels.values_mut().filter(|channel| channel.spec.enabled) {
+            let mut other = channel.spec.clone();
+            other.enabled = false;
+            other.playback = None;
+            *channel = Arc::new(registry::Channel::new(other));
+        }
+        spec.protocol = "hls".into();
+        spec.enabled = true;
+        spec.availability = registry::Status::Verified;
+        spec.authorization = registry::Status::Unverified;
+        spec.compatibility = registry::Status::Unverified;
+        spec.playback = Some(pipeline::LOCAL_TV.into());
+        spec.evidence = None;
+        channels.insert(spec.id.clone(), Arc::new(registry::Channel::new(spec)));
+        (Arc::new(channels), "127.0.0.1:8080".to_owned())
+    } else if recorded {
         // Opt-in local benchmark. Never parse recording paths from the public registry.
         anyhow::ensure!(
-            std::path::Path::new(dir).join("index.m3u8").is_file(),
+            std::path::Path::new("target/phase31/stream/index.m3u8").is_file(),
             "start the local HLS source first"
         );
-        let mut spec = registry::Spec {
+        let spec = registry::Spec {
             source: None,
             id: "mana".into(),
             name: "گفتار ضبط‌شدهٔ مانا".into(),
@@ -76,15 +107,6 @@ async fn main() -> anyhow::Result<()> {
             playback: Some(pipeline::RECORDING.into()),
             evidence: Some("Local CC0 ManaTTS recording only".into()),
         };
-        if tv {
-            spec.id = "tv1".into();
-            spec.name = "شبکه یک".into();
-            spec.category = "پخش زنده".into();
-            spec.reference = "https://sepehrtv.ir/live/tv1".into();
-            spec.playback = Some(pipeline::LOCAL_TV.into());
-            spec.authorization = registry::Status::Unverified;
-            spec.evidence = None;
-        }
         let channels = std::collections::BTreeMap::from([(
             spec.id.clone(),
             Arc::new(registry::Channel::new(spec)),
@@ -104,16 +126,25 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let stop = CancellationToken::new();
     let mut jobs = tokio::task::JoinSet::new();
+    let local_playlist = local_tv
+        .as_ref()
+        .map(|dir| dir.join("index.m3u8").into_os_string().into_string())
+        .transpose()
+        .map_err(|_| anyhow::anyhow!("local TV playlist path must be UTF-8"))?;
     for c in registry::admit(&registry, limit) {
         jobs.spawn(pipeline::supervise(
             c,
             PathBuf::from(setting("RESA_MODELS", "models")),
             stop.clone(),
+            local_playlist.clone(),
         ));
     }
     let mut app = api::router(registry, stop.clone());
-    if recorded || tv {
-        app = app.nest_service(if tv { "/tv" } else { "/mana" }, ServeDir::new(dir));
+    if let Some(dir) = local_tv {
+        app = app.nest_service("/tv", ServeDir::new(dir));
+    }
+    if recorded {
+        app = app.nest_service("/mana", ServeDir::new("target/phase31/stream"));
     }
     if demo {
         for (id, _, _) in pipeline::DEMO_CHANNELS {

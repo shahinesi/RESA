@@ -18,7 +18,7 @@ pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
         "/demo/demo-b/index.m3u8",
     ),
 ];
-pub fn args(media: &str) -> Vec<&str> {
+pub fn args<'a>(media: &'a str, local_playlist: Option<&'a str>) -> Option<Vec<&'a str>> {
     let mut args = vec![
         "-nostdin",
         "-hide_banner",
@@ -35,7 +35,7 @@ pub fn args(media: &str) -> Vec<&str> {
         "target/product/daniel/index.m3u8"
     } else if media == LOCAL_TV {
         args.push("file");
-        "target/live/hls/index.m3u8"
+        local_playlist?
     } else if media == DEMO_CHANNELS[0].2 {
         args.push("file");
         "target/phase4/media/demo-a/index.m3u8"
@@ -87,7 +87,7 @@ pub fn args(media: &str) -> Vec<&str> {
         "f32le",
         "pipe:1",
     ]);
-    args
+    Some(args)
 }
 
 #[cfg(test)]
@@ -95,7 +95,7 @@ mod tests {
     use super::*;
     #[test]
     fn recording_is_exact_and_file_only() {
-        let a = args(RECORDING);
+        let a = args(RECORDING, None).unwrap();
         assert!(a.windows(2).any(|v| v == ["-protocol_whitelist", "file"]));
         assert!(
             a.windows(2)
@@ -107,7 +107,7 @@ mod tests {
             "/mana/../index.m3u8",
             "https://example.org/mana/index.m3u8",
         ] {
-            let a = args(other);
+            let a = args(other, None).unwrap();
             assert!(
                 a.windows(2)
                     .any(|v| v == ["-protocol_whitelist", "https,tls,tcp,crypto"])
@@ -115,5 +115,17 @@ mod tests {
             assert!(a.windows(2).any(|v| v == ["-tls_verify", "1"]));
             assert!(a.windows(2).any(|v| v == ["-i", other]));
         }
+    }
+
+    #[test]
+    fn local_tv_uses_only_the_supplied_file() {
+        assert!(args(LOCAL_TV, None).is_none());
+        let path = "/trusted input/index.m3u8";
+        let args = args(LOCAL_TV, Some(path)).unwrap();
+        assert!(
+            args.windows(2)
+                .any(|v| v == ["-protocol_whitelist", "file"])
+        );
+        assert!(args.windows(2).any(|v| v == ["-i", path]));
     }
 }

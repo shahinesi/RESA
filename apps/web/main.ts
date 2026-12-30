@@ -344,7 +344,7 @@ async function select(c:Channel, attempt=0) {
     if(stage.classList.contains('theater')) theater(false)
     if(document.fullscreenElement===stage) void document.exitFullscreen()
     const title=entry && ['capacity','unsupported'].includes(entry.state??'') ? label(entry) : 'پخش این شبکه در دسترس نیست'
-    message(title,c.authorization==='requires_authorization'?'هنوز مجوز پخش این شبکه دریافت نشده است.':'')
+    message(title,c.authorization==='requires_authorization'?'فید مجاز برای پخش زندهٔ این شبکه در رسا موجود نیست.':'')
     return
   }
   message('در حال اتصال به شبکه…','')

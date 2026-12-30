@@ -5,7 +5,8 @@ use crate::{
 };
 pub use input::{DEMO_CHANNELS, FILM, LOCAL_TV, RECORDING};
 use std::{
-    path::PathBuf,
+    io::Read,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -71,20 +72,49 @@ fn fresh(modified: SystemTime, now: SystemTime) -> bool {
     now.duration_since(modified).unwrap_or_default() < Duration::from_secs(30)
 }
 
+pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<()> {
+    let file = std::fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    anyhow::ensure!(
+        fresh(metadata.modified()?, SystemTime::now()),
+        "local TV feed is stale"
+    );
+    let mut playlist = String::new();
+    file.take(262_145).read_to_string(&mut playlist)?;
+    anyhow::ensure!(
+        ongoing_hls(&playlist),
+        "local TV needs an updating HLS media playlist"
+    );
+    Ok(())
+}
+
+fn ongoing_hls(playlist: &str) -> bool {
+    playlist.len() <= 262_144
+        && playlist.lines().next() == Some("#EXTM3U")
+        && playlist.lines().any(|line| line.starts_with("#EXTINF:"))
+        && !playlist.lines().any(|line| line.trim() == "#EXT-X-ENDLIST")
+}
+
 async fn ingest(
     ch: &Channel,
     source: u64,
     tx: &mpsc::Sender<Frame>,
     stop: &CancellationToken,
+    local_playlist: Option<&str>,
 ) -> anyhow::Result<()> {
     let media = ch
         .spec
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
-    let args = input::args(media);
+    if media == LOCAL_TV {
+        let path = local_playlist.ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
+        check_local_tv_playlist(Path::new(path))?;
+    }
+    let args = input::args(media, local_playlist)
+        .ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
     // A stopped local producer can leave a perfectly readable old playlist.
-    if media.starts_with('/') && media != RECORDING {
+    if media.starts_with('/') && !matches!(media, RECORDING | LOCAL_TV) {
         let path = args
             .windows(2)
             .find(|a| a[0] == "-i")
@@ -280,7 +310,12 @@ fn decode(
     }
     Ok(())
 }
-pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) {
+pub async fn supervise(
+    ch: Arc<Channel>,
+    dir: PathBuf,
+    stop: CancellationToken,
+    local_playlist: Option<String>,
+) {
     if !ch.claim() {
         return;
     }
@@ -302,7 +337,8 @@ pub async fn supervise(ch: Arc<Channel>, dir: PathBuf, stop: CancellationToken) 
                     stats.retry_after_ms = 0;
                 }
                 let begin = Instant::now();
-                if let Err(error) = ingest(&ch, source, &tx, &stop).await {
+                if let Err(error) = ingest(&ch, source, &tx, &stop, local_playlist.as_deref()).await
+                {
                     tracing::warn!(channel=%ch.spec.id,reason=%error,"ingest ended");
                 }
                 if stop.is_cancelled() || tx.is_closed() {
@@ -352,7 +388,17 @@ mod tests {
         let now = SystemTime::now();
         assert!(fresh(now - Duration::from_secs(5), now));
         assert!(!fresh(now - Duration::from_secs(30), now));
-        assert!(input::args(FILM).contains(&"target/product/daniel/index.m3u8"));
+        assert!(
+            input::args(FILM, None)
+                .unwrap()
+                .contains(&"target/product/daniel/index.m3u8")
+        );
+    }
+    #[test]
+    fn local_tv_rejects_a_finished_playlist() {
+        let playlist = "#EXTM3U\n#EXTINF:2,\nsegment.ts\n";
+        assert!(ongoing_hls(playlist));
+        assert!(!ongoing_hls(&format!("{playlist}#EXT-X-ENDLIST\n")));
     }
     #[test]
     fn restart_skips_a_repeated_media_window() {
