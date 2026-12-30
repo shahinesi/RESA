@@ -79,13 +79,26 @@ async function watch(browser, id, duration) {
         return Math.sqrt(data.reduce((sum,n)=>sum+n*n,0)/data.length)
       }
     })
-    const start=await page.evaluate(sample)
+    let start=await page.evaluate(sample)
     const begin=Date.now()
     let last=start, reportAt=30
     while(Date.now()-begin<(duration+60)*1000){
       await sleep(250)
       const row=await page.evaluate(sample)
-      if(page.url()!==url || row.time<last.time) { e.error='player_reset'; break }
+      if(page.url()!==url) { e.error='navigation'; break }
+      if(row.time<last.time) {
+        e.backstepMs=Math.round(1000*(last.time-row.time))
+        // Chrome may adjust the clock during startup. Only rebase before the
+        // first moving sample. Still require the entire requested interval.
+        if(last!==start || e.rebased || e.backstepMs>1000 ||
+            row.frames<last.frames || row.bytes<last.bytes) {
+          e.error='player_reset'
+          break
+        }
+        e.rebased=true
+        start=last=row
+        continue
+      }
       if(row.time>last.time && row.frames>last.frames && row.bytes>last.bytes && row.width){
         e.samples++
         if(row.hidden) e.hidden++

@@ -6,7 +6,7 @@ import sys
 
 fields = """id name checked buffer requested window startMs secondsPlayed frames dropped
 audioBytes audioMs samples signal hidden stalls late partials finals history matched
-distinct firstMatch foreign reconnects sessionChanged samePage state error result""".split()
+distinct firstMatch foreign reconnects sessionChanged samePage state backstepMs rebased error result""".split()
 
 
 def classify(row):
