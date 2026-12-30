@@ -21,7 +21,7 @@ Install Chrome, FFmpeg, Node 22 and Rust, then [set up the two local models](doc
 
 Choose another station from the directory or the player. The first selection loads the official player, verifies the live window and fills a 30-second buffer. TinyASR runs locally once per active station. It recognizes Persian speech and does not translate other languages.
 
-**Local viewing only.** The 68 sources are available for on-demand checks on loopback. Public redistribution remains unverified. [Per-channel evidence](docs/live-inventory.csv) · [Mac validation and limitations](docs/benchmarks/native-live.md) · [Build instructions](docs/guide.md#local-setup)
+**Local viewing only.** The 68 sources are available for on-demand checks on loopback. Public redistribution remains unverified. [Per-channel evidence](docs/live-inventory.csv) · [Mac validation and limitations](docs/benchmarks/native-live.md) · [Delayed caption tests](docs/benchmarks/captions-30.md) · [Build instructions](docs/guide.md#local-setup)
 
 ## Watch a local sample
 

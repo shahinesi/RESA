@@ -2,6 +2,8 @@
 
 30 December 2026 · Apple M1, 8 GiB, macOS 27.3.1 · Chrome 159.0.8154.113 · Playwright Core 1.66.1 · FFmpeg and FFprobe 7.1.1 · Rust 1.91.0
 
+The [30-second caption follow-up](captions-30.md) retested the 46 stations without a visible match in the original sweep below. The [follow-up CSV](captions-30.csv) records each attempt separately.
+
 ## What played
 
 [Channel inventory](../live-inventory.csv) · [Player pages](../../scripts/live/pages.json) · [Brand credits](../../apps/web/public/ARTWORK-LICENSES.md)

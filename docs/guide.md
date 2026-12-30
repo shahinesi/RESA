@@ -121,7 +121,11 @@ docker compose build
 
 For a local test, follow the [recorded single-input workflow](benchmarks/README.md). Multi-user testing is deferred. The 2–4 second latency goal has not been verified end to end.
 
-Use the final-only setting to hide drafts. For HLS.js, append `?buffer=30`, `?buffer=60` or `?buffer=120` to request a live-edge distance in seconds. This requires a long enough upstream playlist, aligned timestamps and sufficient caption history. Native HLS may ignore this. The default keeps the player's timing. Changing playback delay does not change model context.
+Use the final-only setting to hide drafts. For HLS.js, append `?buffer=30`, `?buffer=60` or `?buffer=120` to request a live-edge distance in seconds. This requires a long enough upstream playlist, aligned timestamps and sufficient caption history. Native HLS may ignore this. The default target is 30 seconds. Put the query before the route, as in [TV1 with the default delay](http://127.0.0.1:8080/?buffer=30#watch/tv1). Changing playback delay does not change model context.
+
+When live playback starts, the status below the video distinguishes waiting for TinyASR to produce a final line from waiting for the picture to reach an already prepared line. The CC control hides the overlay while the transcript stays available. A connection alone cannot establish that a line appeared. [The 46-channel follow-up](benchmarks/captions-30.md) checks visible lines against final events during moving video.
+
+After the last viewer leaves and the local worker stops, the next session starts without any previous audio or caption timestamps. Counters such as `metrics.audio_ms` are cumulative for the server process. Use the difference between samples to measure new audio.
 
 ## Single-host deployment
 
