@@ -126,6 +126,9 @@ pub fn admit(channels: &Registry, limit: usize) -> Vec<Arc<Channel>> {
 #[derive(Default, Serialize)]
 pub struct Metrics {
     pub phase: &'static str,
+    pub session: Option<String>,
+    pub buffer_seconds: usize,
+    pub source_error: Option<&'static str>,
     pub reconnects: u64,
     pub model_ms: u64,
     pub audio_ms: u64,
@@ -175,8 +178,17 @@ impl Channel {
             dropped: 0.into(),
         }
     }
+    pub fn on_demand(&self) -> bool {
+        self.spec
+            .playback
+            .as_deref()
+            .is_some_and(|p| p.starts_with("/live-tv/"))
+    }
     pub fn claim(&self) -> bool {
         self.spec.enabled && !self.started.swap(true, Ordering::AcqRel)
+    }
+    pub(crate) fn release(&self) {
+        self.started.store(false, Ordering::Release);
     }
     pub fn metrics(&self) -> std::sync::MutexGuard<'_, Metrics> {
         self.stats.lock().unwrap_or_else(|e| e.into_inner())

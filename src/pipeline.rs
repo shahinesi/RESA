@@ -72,7 +72,7 @@ fn fresh(modified: SystemTime, now: SystemTime) -> bool {
     now.duration_since(modified).unwrap_or_default() < Duration::from_secs(30)
 }
 
-pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<()> {
+pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<usize> {
     let file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
     anyhow::ensure!(
@@ -85,7 +85,16 @@ pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<()> {
         ongoing_hls(&playlist),
         "local TV needs an updating HLS media playlist"
     );
-    Ok(())
+    let mut seconds = 0.0;
+    for duration in playlist
+        .lines()
+        .filter_map(|line| line.strip_prefix("#EXTINF:"))
+    {
+        let value: f64 = duration.split(',').next().unwrap_or("").trim().parse()?;
+        anyhow::ensure!(value.is_finite() && value > 0., "invalid segment duration");
+        seconds += value;
+    }
+    Ok(seconds.floor() as usize)
 }
 
 fn ongoing_hls(playlist: &str) -> bool {
@@ -107,14 +116,14 @@ async fn ingest(
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
-    if media == LOCAL_TV {
+    if input::local_tv(media) {
         let path = local_playlist.ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
         check_local_tv_playlist(Path::new(path))?;
     }
     let args = input::args(media, local_playlist)
         .ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
     // A stopped local producer can leave a perfectly readable old playlist.
-    if media.starts_with('/') && !matches!(media, RECORDING | LOCAL_TV) {
+    if media.starts_with('/') && media != RECORDING && !input::local_tv(media) {
         let path = args
             .windows(2)
             .find(|a| a[0] == "-i")
@@ -218,7 +227,7 @@ fn queue_limits(ch: &Channel) -> (usize, u64) {
         return (50, 5000);
     }
     match ch.spec.playback.as_deref() {
-        Some(LOCAL_TV) => (100, 10_000),
+        Some(media) if input::local_tv(media) => (100, 10_000),
         Some(RECORDING | FILM) => (50, 5_000),
         _ => (8, 850),
     }
@@ -258,7 +267,7 @@ fn decode(
         if previous.is_none_or(|(src, pts): (u64, i64)| {
             // A replaced local FFmpeg process can resume exactly where it
             // stopped. Keep the pending audio when timestamps are contiguous.
-            (src != frame.source && ch.spec.playback.as_deref() != Some(LOCAL_TV))
+            (src != frame.source && !ch.spec.playback.as_deref().is_some_and(input::local_tv))
                 || pts.abs_diff(frame.pts) > 800
         }) {
             if epoch > 0 {
@@ -356,6 +365,7 @@ pub async fn supervise(
         }
     }
     let mut stats = ch.metrics();
+    ch.release();
     stats.phase = "stopped";
     stats.queue_depth = 0;
     stats.retry_after_ms = 0;

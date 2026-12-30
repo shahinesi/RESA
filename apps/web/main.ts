@@ -1,6 +1,6 @@
 import {icon} from './visuals'
 import {remote} from './remote'
-import {genres,playable,selectable,healthLabels,label,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
+import {genres,playable,selectable,healthLabels,label,localLive,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
 import {officialLink,station,stationMark} from './station'
 import {CaptionQueue, type Cue} from './continuity'
 import {ageMs,handoffMs,visibleText,waitingForClock,canAnnounce} from './timing'
@@ -174,7 +174,7 @@ function directory(){
   const view=document.body.dataset.view
   const section=focus.closest('.rail,#channels')
   if(view==='watch'){
-    const choices=entries.filter(e=>playable(e)&&e.channel.id!==current?.id)
+    const choices=entries.filter(e=>(playable(e)||localLive(e.channel))&&e.channel.id!==current?.id)
     el('switches').replaceChildren(...choices.map(e=>card(e)))
     el('switch').hidden=!choices.length
     if(!choices.length) switchPanel(false)
@@ -298,6 +298,31 @@ function connect(id:string, gen:number, attempt=0) {
     setTimeout(()=>connect(id,gen,tries),1000*2**tries+Math.random()*500)
   }
 }
+// The socket is the viewer lease. Wait for a verified, current local window
+// before attaching HLS. Reusing an earlier session would mix media clocks.
+async function localWindow(c:Channel, gen:number):Promise<string|undefined> {
+  const target=bufferSeconds
+  while (gen===generation) {
+    try {
+      const res=await fetch('/api/v1/channels/'+c.id+'/status',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+      if(!res.ok) throw Error()
+      const {state:phase,metrics,playback}=await res.json()
+      if(gen!==generation) return
+      if(phase==='restricted'||phase==='unavailable'){
+        message(healthLabels[phase], phase==='restricted'?'منبع رسمی دسترسی به این پخش را محدود کرده است.':'اتصال به پخش رسمی برقرار نشد.',true)
+        socket?.close()
+        generation++
+        return
+      }
+      if(playback && phase==='live' && metrics.buffer_seconds>=target) return playback
+      if(metrics.session && metrics.buffer_seconds<target)
+        message('آماده‌سازی پخش با تأخیر',persian.format(metrics.buffer_seconds)+' از '+persian.format(target)+' ثانیه')
+      else message(phase==='queued'||phase==='reconnecting'?healthLabels[phase]:'در حال اتصال به شبکه…','')
+    } catch { if(gen===generation) message('اتصال دوباره به رسا…','',true) }
+    await new Promise(resolve=>setTimeout(resolve,1000))
+  }
+}
+
 async function select(c:Channel, attempt=0) {
   const gen=++generation
   current=c
@@ -340,11 +365,11 @@ async function select(c:Channel, attempt=0) {
   if(reference) ref.href=reference
   else ref.removeAttribute('href')
   ref.hidden=!reference
-  if (!available || !c.playback) {
+  if (!available || (!c.playback && !localLive(c))) {
     if(stage.classList.contains('theater')) theater(false)
     if(document.fullscreenElement===stage) void document.exitFullscreen()
-    const title=entry && ['capacity','unsupported'].includes(entry.state??'') ? label(entry) : 'پخش این شبکه در دسترس نیست'
-    message(title,c.authorization==='requires_authorization'?'فید مجاز برای پخش زندهٔ این شبکه در رسا موجود نیست.':'')
+    const title=entry ? label(entry) : 'پخش این شبکه در دسترس نیست'
+    message(title,c.authorization==='requires_authorization'?'مجوز بازنشر عمومی این شبکه هنوز تأیید نشده است.':'')
     return
   }
   message('در حال اتصال به شبکه…','')
@@ -355,6 +380,7 @@ async function select(c:Channel, attempt=0) {
     if(gen!==generation||failed) return
     failed=true
     const retry=attempt<3
+    if(!retry && localLive(c)){ generation++; socket?.close() }
     message('پخش متوقف شد',retry?'در حال اتصال دوباره…':'اتصال به منبع برقرار نشد.',true)
     if(retry) window.setTimeout(()=>{
       if(gen===generation) void select(c,attempt+1)
@@ -367,23 +393,36 @@ async function select(c:Channel, attempt=0) {
     if(gen!==generation||failed) return
     el('idle').hidden=true
     for(const id of ['play','sound','volume','expand']) input(id).disabled=false
-    void video.play().catch(()=>{ if(gen===generation) statusText.textContent='برای شروع، پخش را بزنید' })
+    void video.play().catch(async error=>{
+      if(gen!==generation) return
+      if(localLive(c) && error.name==='NotAllowedError' && !video.muted){
+        video.muted=true
+        try {
+          await video.play()
+          if(gen===generation) notify('برای شنیدن صدا دکمهٔ بلندگو را بزنید.')
+          return
+        } catch { /* Leave the play control enabled. */ }
+      }
+      if(gen===generation) statusText.textContent='برای شروع، پخش را بزنید'
+    })
   }
-  video.hidden=false
+  const buffer = Number(new URLSearchParams(location.search).get('buffer') ?? '30')
+  bufferSeconds = [30, 60, 120].includes(buffer) ? buffer : 0
   connect(c.id,gen)
+  const media=localLive(c)?await localWindow(c,gen):c.playback
+  if(!media || gen!==generation) return
+  video.hidden=false
   const native=video.canPlayType('application/vnd.apple.mpegurl')
-  if (native && !window.MediaSource) { video.src=c.playback; return }
+  if (native && !window.MediaSource) { video.src=media; return }
   try {
     const {default:Hls}=await import('hls.js')
     if(gen!==generation) return
     if(!Hls.isSupported()) {
-      if (native) video.src=c.playback
+      if (native) video.src=media
       else fail()
       return
     }
     // This controls the player's live edge, not the model's acoustic context.
-    const buffer = Number(new URLSearchParams(location.search).get('buffer') ?? '30')
-    bufferSeconds = [30, 60, 120].includes(buffer) ? buffer : 0
     const timing = bufferSeconds ? {liveSyncDuration:bufferSeconds} : {}
     const player=hls=new Hls({backBufferLength:20,maxBufferLength:15,...timing})
     if (bufferSeconds) {
@@ -410,8 +449,8 @@ async function select(c:Channel, attempt=0) {
     })
     player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal) fail()})
     player.attachMedia(video)
-    player.loadSource(c.playback)
-  } catch { if(gen===generation && native) { bufferSeconds=0; shortPlaylist=false; state(); video.src=c.playback } else fail() }
+    player.loadSource(media)
+  } catch { if(gen===generation && native) { bufferSeconds=0; shortPlaylist=false; state(); video.src=media } else fail() }
 }
 el('retry').onclick=()=>{if(current) void select(current)}
 function fullscreenButtons(active: boolean) {

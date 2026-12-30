@@ -97,6 +97,11 @@ impl Feed {
             tx: broadcast::channel(64).0,
         }
     }
+    pub(crate) fn clear(&self) {
+        let mut s = self.state.lock().unwrap();
+        s.history.clear();
+        s.open = None;
+    }
     pub fn snapshot(&self) -> Vec<Item> {
         self.state.lock().unwrap().snapshot()
     }

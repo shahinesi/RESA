@@ -29,3 +29,15 @@ test('spatial movement follows physical direction regardless of RTL',()=>{
  assert(distance(here,at(0,0),'ArrowLeft')<distance(here,at(0,80),'ArrowLeft'))
  assert(distance(here,at(110,60),'ArrowDown')<distance(here,at(0,60),'ArrowDown'))
 })
+test('a local selection opens a session without claiming live or public rights',()=>{
+ const local={channel:{...channel,on_demand:true,playback:null,authorization:'requires_authorization'},live:false}
+ for(const state of ['not_verified','connecting','queued','reconnecting','restricted','unavailable']){
+   const e={...local,state}
+   assert(selectable(e))
+   assert(!playable(e))
+   assert.notEqual(label(e),'پخش زنده')
+ }
+ assert.equal(label({...local,state:'restricted'}),'دسترسی محدود')
+ assert.equal(label({...local,state:'pending_authorization'}),'در انتظار مجوز')
+ assert(playable({...local,state:'live',live:true}))
+})

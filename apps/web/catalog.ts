@@ -1,14 +1,17 @@
 export type Channel = {
   id:string; name:string; category:string; reference:string
-  enabled:boolean; playback?:string; availability:string; authorization:string; compatibility:string
+  enabled:boolean; on_demand?:boolean; playback?:string|null; availability:string; authorization:string; compatibility:string
 }
 export type Entry = {channel:Channel; live:boolean; state?:string}
+export const localLive = (c:Channel) => c.on_demand===true
 export const recordingSource = (c:Channel) => c.playback?.startsWith('/demo/') || c.playback==='/mana/index.m3u8'
-export const selectable = (e:Entry) => e.channel.enabled && !!e.channel.playback &&
+export const selectable = (e:Entry) => e.channel.enabled && (localLive(e.channel)||!!e.channel.playback) &&
   e.channel.compatibility!=='unsupported' && !['capacity','unsupported'].includes(e.state??'')
 export const playable = (e:Entry) => selectable(e) && e.live && e.state==='live'
 export const genres = ['سراسری','فیلم و سرگرمی','ورزشی','مستند','خبری','کودک و نوجوان','آموزشی','معارفی','استانی','برون‌مرزی']
 export const healthLabels:Record<string,string> = {
+  queued:'در انتظار ظرفیت', not_verified:'بررسی نشده', restricted:'دسترسی محدود',
+  unavailable:'پخش در دسترس نیست', pending_authorization:'در انتظار مجوز',
   connecting:'در حال اتصال', reconnecting:'اتصال دوباره', degraded:'اختلال در پخش',
   offline:'خارج از دسترس', unsupported:'پخش ناسازگار', capacity:'ظرفیت تکمیل است'
 }
@@ -17,6 +20,7 @@ export function label(e:Entry){
   if(e.state==='capacity') return healthLabels.capacity
   if(e.state==='unsupported'||c.compatibility==='unsupported') return healthLabels.unsupported
   if(playable(e)) return recordingSource(c)?'بازپخش آزمایشی':'پخش زنده'
+  if(e.state && ['not_verified','pending_authorization','restricted','unavailable'].includes(e.state)) return healthLabels[e.state]
   if(c.enabled) return healthLabels[e.state??'']??'در حال آماده‌سازی'
   return c.authorization==='requires_authorization'?'در انتظار مجوز':'منبع در دسترس نیست'
 }
@@ -28,7 +32,7 @@ export function match(e:Entry,query:string,category:string){
 }
 export function rank(e:Entry){
   if(playable(e)) return recordingSource(e.channel)?1:0
-  if(selectable(e)) return 2
+  if(selectable(e) && !localLive(e.channel)) return 2
   const i=genres.indexOf(e.channel.category)
   return 3+(i<0?genres.length:i)
 }

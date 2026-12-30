@@ -130,3 +130,53 @@ async fn state_poll_excludes_disabled_channels_and_source_urls() {
         serde_json::json!({"tv1":"connecting"})
     );
 }
+
+#[tokio::test]
+async fn local_sessions_are_distinct_from_public_authorization() {
+    let source = registry::parse(include_str!("../configs/catalog.toml")).unwrap();
+    let local = resa::live::catalog(source.clone());
+    assert_eq!(local.len(), 68);
+    assert!(local.values().all(|c| c.on_demand() && c.spec.enabled));
+    let read = |r: registry::Registry, path: &'static str| async move {
+        let reply = api::router(r, CancellationToken::new())
+            .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let data = axum::body::to_bytes(reply.into_body(), 8192).await.unwrap();
+        serde_json::from_slice::<serde_json::Value>(&data).unwrap()
+    };
+    let path = "/api/v1/channels/tv1";
+    let public = read(source, path).await;
+    assert_eq!(public["status"], "PENDING_AUTHORIZATION");
+    assert_eq!(public["live"], false);
+    let channel = &local["tv1"];
+    let idle = read(local.clone(), path).await;
+    assert_eq!(idle["status"], "NOT_VERIFIED");
+    assert_eq!(idle["channel"]["on_demand"], true);
+    assert!(idle["channel"]["playback"].is_null());
+    for (phase, expected) in [
+        ("connecting", "CONNECTING"),
+        ("backoff", "RECONNECTING"),
+        ("unavailable", "UNAVAILABLE"),
+        ("restricted", "RESTRICTED"),
+    ] {
+        channel.metrics().phase = phase;
+        let info = read(local.clone(), path).await;
+        assert_eq!(info["status"], expected);
+        assert_eq!(info["redistribution"], "PENDING_AUTHORIZATION");
+        assert_eq!(info["live"], false);
+    }
+    {
+        let mut s = channel.metrics();
+        s.phase = "live";
+        s.ffmpeg_pid = Some(1);
+        s.session = Some("session-A".into());
+        s.last_input_unix_ms = resa::pipeline::now_ms();
+        s.last_frame_unix_ms = s.last_input_unix_ms;
+    }
+    let status = read(local.clone(), "/api/v1/channels/tv1/status").await;
+    assert_eq!(status["status"], "LIVE");
+    assert_eq!(status["redistribution"], "PENDING_AUTHORIZATION");
+    assert_eq!(status["playback"], "/live-tv/tv1/session-A/index.m3u8");
+    assert!(read(local.clone(), "/api/v1/channels/tv2/status").await["playback"].is_null());
+}

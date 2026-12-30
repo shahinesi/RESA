@@ -1,6 +1,6 @@
 use crate::{
     pipeline::now_ms,
-    registry::{Channel, Registry},
+    registry::{Channel, Metrics, Registry, Status},
     subtitle::vtt,
 };
 use axum::{
@@ -47,17 +47,27 @@ fn lookup(app: &App, id: &str) -> Result<Arc<Channel>, Error> {
         )
     })
 }
-fn health(ch: &Channel, s: &crate::registry::Metrics, now: u64) -> &'static str {
+fn health(ch: &Channel, s: &Metrics, now: u64) -> &'static str {
     match s.phase {
+        "idle" => "not_verified",
+        "queued" => "queued",
+        "restricted" => "restricted",
+        "unavailable" => "unavailable",
         "capacity" => "capacity",
-        "disabled" if ch.spec.compatibility == crate::registry::Status::Unsupported => {
-            "unsupported"
+        "disabled" if ch.spec.compatibility == Status::Unsupported => "unsupported",
+        "disabled"
+            if ch.spec.availability == Status::Verified
+                && ch.spec.authorization != Status::Verified =>
+        {
+            "pending_authorization"
         }
-        "disabled" if ch.spec.availability == crate::registry::Status::Verified => "available",
-        "disabled" | "stopped" => "offline",
+        "disabled" if ch.spec.availability == Status::Unverified => "not_verified",
+        "disabled" if ch.spec.availability == Status::Verified => "available",
+        "disabled" | "stopped" => "unavailable",
         "backoff" => "reconnecting",
         "live"
-            if s.ffmpeg_pid.is_some()
+            if (!ch.on_demand() || s.session.is_some())
+                && s.ffmpeg_pid.is_some()
                 && now.saturating_sub(s.last_input_unix_ms) < 5000
                 && now.saturating_sub(s.last_frame_unix_ms) < 5000 =>
         {
@@ -81,9 +91,44 @@ async fn ready(State(app): State<App>) -> impl IntoResponse {
         Json(json!({"ready":ok})),
     )
 }
+// Keep the existing detailed state for older clients. Public distribution
+// and local playback are independent even while a channel is playing.
+fn status_code(state: &str) -> &'static str {
+    match state {
+        "live" => "LIVE",
+        "connecting" | "queued" => "CONNECTING",
+        "reconnecting" | "degraded" => "RECONNECTING",
+        "restricted" => "RESTRICTED",
+        "pending_authorization" => "PENDING_AUTHORIZATION",
+        "not_verified" | "available" => "NOT_VERIFIED",
+        _ => "UNAVAILABLE",
+    }
+}
+
+fn distribution(c: &Channel) -> &'static str {
+    match c.spec.authorization {
+        Status::Verified => "VERIFIED",
+        Status::RequiresAuthorization => "PENDING_AUTHORIZATION",
+        _ => "NOT_VERIFIED",
+    }
+}
+
+fn local_playlist(c: &Channel, s: &Metrics) -> Option<String> {
+    s.session
+        .as_ref()
+        .map(|name| format!("/live-tv/{}/{name}/index.m3u8", c.spec.id))
+}
+
 fn describe(c: &Channel) -> Value {
-    let state = health(c, &c.metrics(), now_ms());
-    json!({"channel":c.spec,"live":state == "live","state":state})
+    let s = c.metrics();
+    let state = health(c, &s, now_ms());
+    let mut channel = json!(&c.spec);
+    if c.on_demand() {
+        channel["on_demand"] = true.into();
+        channel["playback"] = json!(local_playlist(c, &s));
+    }
+    json!({"channel":channel, "live":state=="live", "state":state,
+        "status":status_code(state),"redistribution":distribution(c)})
 }
 #[derive(Deserialize)]
 struct Listing {
@@ -113,13 +158,17 @@ async fn status(State(a): State<App>, Path(id): Path<String>) -> Result<Json<Val
     let s = c.metrics();
     let now = now_ms();
     let age = |timestamp| (timestamp != 0).then(|| now.saturating_sub(timestamp));
-    Ok(Json(json!({"metrics":*s,"state":health(&c,&s,now),
+    let state = health(&c, &s, now);
+    Ok(Json(
+        json!({"metrics":*s,"state":state, "status":status_code(state),
+        "redistribution":distribution(&c),"playback":local_playlist(&c,&s),
         "playlist_attempt_age_ms":age(s.last_playlist_attempt_unix_ms),
         "segment_attempt_age_ms":age(s.last_segment_attempt_unix_ms),
         "audio_age_ms":age(s.last_input_unix_ms),
         "recognition_age_ms":age(s.last_frame_unix_ms),
         "final_age_ms":age(s.last_final_unix_ms),"clients":c.feed.clients(),"messages_sent":c.sent.load(Ordering::Relaxed),"slow_disconnects":c.dropped.load(Ordering::Relaxed),
- "rtf":if s.audio_ms==0{None}else{Some(s.inference_us as f64/(s.audio_ms as f64*1000.))}})))
+ "rtf":if s.audio_ms==0{None}else{Some(s.inference_us as f64/(s.audio_ms as f64*1000.))}}),
+    ))
 }
 #[derive(Deserialize)]
 struct Format {
@@ -147,6 +196,14 @@ async fn live(
     ws: WebSocketUpgrade,
 ) -> Result<Response, Error> {
     let c = lookup(&a, &id)?;
+    if c.on_demand()
+        && !matches!(
+            headers.get("origin").and_then(|h| h.to_str().ok()),
+            Some("http://127.0.0.1:8080" | "http://localhost:8080")
+        )
+    {
+        return Err((StatusCode::FORBIDDEN, Json(json!({"error":"origin"}))));
+    }
     if let Some(origin) = headers.get("origin") {
         let host = headers
             .get("host")

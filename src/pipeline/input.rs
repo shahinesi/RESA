@@ -6,6 +6,19 @@ pub const FILM: &str = "/demo/film/index.m3u8";
 
 pub const LOCAL_TV: &str = "/tv/index.m3u8";
 
+pub(crate) fn local_tv(media: &str) -> bool {
+    media == LOCAL_TV
+        || media
+            .strip_prefix("/live-tv/")
+            .and_then(|s| s.strip_suffix("/index.m3u8"))
+            .is_some_and(|id| {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            })
+}
+
 pub const DEMO_CHANNELS: [(&str, &str, &str); 2] = [
     (
         "demo-a",
@@ -33,7 +46,7 @@ pub fn args<'a>(media: &'a str, local_playlist: Option<&'a str>) -> Option<Vec<&
     } else if media == FILM {
         args.push("file");
         "target/product/daniel/index.m3u8"
-    } else if media == LOCAL_TV {
+    } else if local_tv(media) {
         args.push("file");
         local_playlist?
     } else if media == DEMO_CHANNELS[0].2 {
@@ -52,7 +65,7 @@ pub fn args<'a>(media: &'a str, local_playlist: Option<&'a str>) -> Option<Vec<&
         ]);
         media
     };
-    if media == LOCAL_TV {
+    if local_tv(media) {
         // Six two-second segments. Read the overlap immediately and then
         // continue at the same four-second distance from the live edge.
         args.extend([
