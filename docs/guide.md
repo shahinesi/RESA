@@ -10,8 +10,8 @@ flowchart TD
   A --> C[FFmpeg audio extraction]
   R[Validated TOML registry] --> S[Channel supervisor]
   S --> C
-  C -->|8 frames max| D[Native TinyASR session]
-  D --> E[Persian cue revisions]
+  C -->|bounded queue| D[Native TinyASR session]
+  D --> E[Timed caption revisions]
   E --> F[Ring and recent history]
   F --> G[Axum WebSocket]
   F --> H[JSON and WebVTT]
@@ -19,15 +19,16 @@ flowchart TD
   H --> B
 ```
 
-One Rust 2024 application uses Tokio, Axum, Tower HTTP, Serde and structured tracing. Modules under src/ cover registry, pipeline, ASR, subtitle state and API. No database or video encoder. The static TypeScript site in apps/web uses Vite, CSS, local Vazirmatn and dynamically imported HLS.js. It needs no Node runtime after building. See [architecture](architecture.md).
+One Rust 2024 application uses Tokio, Axum, Tower HTTP, Serde and structured tracing. Modules under src/ cover registry, pipeline, ASR, subtitle state and API. The local Mac producer uses VideoToolbox for HLS. The static TypeScript site in apps/web uses Vite, CSS, local Vazirmatn and dynamically imported HLS.js. The native live producer uses Node and installed Chrome at runtime. See [architecture](architecture.md).
 
 ## Local setup
 
 Use Rust 1.91 or a compatible newer stable toolchain with rustfmt and clippy, Git, FFmpeg with HTTPS/HLS, Node 22.22 and npm. Python 3 is only needed for evaluation. Docker Compose v2 is optional. Run commands from the repository root.
 
-For native live TV install Google Chrome, a macOS FFmpeg build with VideoToolbox, and the [Persian models](#native-persian-recognition). Run these commands on a new checkout and after source or dependency updates.
+For native live TV install Google Chrome, a macOS FFmpeg build with VideoToolbox, and the [recognition models](#native-persian-recognition). Run these commands on a new checkout and after source or dependency updates.
 
 ```sh
+scripts/install-live-models.sh
 npm --prefix apps/web ci --ignore-scripts
 npm --prefix scripts/live ci --ignore-scripts
 npm --prefix apps/web run build
@@ -46,27 +47,22 @@ To explore the directory without a producer, run the binary without flags. Visit
 | RESA_MODELS | models | Uncompressed weights directory |
 | RESA_WEB | apps/web/dist | Public static files only |
 
-## Native Persian recognition
+<a id="native-persian-recognition"></a>
 
-Review [TinyASR source](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b) and [the model repository](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models). Select a compatible immutable model revision, read its terms and obtain the SHA-256 values for the compressed objects from a trusted source. Set MODEL_REV, FA_SHA256 and VAD_SHA256 before running this Bash block in a fresh directory under the project. It refuses to overwrite an existing model directory.
+## Native speech recognition
 
-```bash
-set -euo pipefail
-: "${MODEL_REV:?}" "${FA_SHA256:?}" "${VAD_SHA256:?}"
-[[ "$MODEL_REV" =~ ^[0-9a-f]{40}$ ]]
-mkdir models
-(
-  cd models
-  for f in fa.tzf silero_vad.onnx; do
-    curl -fLSs --proto '=https' --proto-redir '=https' \
-      "https://huggingface.co/TelegramMessenger/TinyASR/resolve/$MODEL_REV/models/$f.gz" -o "$f.gz"
-  done
-  printf '%s  %s\n' "$FA_SHA256" fa.tzf.gz "$VAD_SHA256" silero_vad.onnx.gz | shasum -a 256 -c -
-  gzip -dk fa.tzf.gz silero_vad.onnx.gz
-)
-```
+Run `scripts/install-live-models.sh` from the repository root. It retrieves the [pinned TinyASR packs](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models), checks SHA-256 before and after decompression and installs into `RESA_MODELS` (default `models/`). Existing files are verified and never overwritten. Use a fresh directory for a different revision. Keep weights out of Git.
 
-The pinned rlib exposes Models::load_file and Session::new with language fa. A dedicated blocking owner sets one inference thread, feeds mono f32 at 16 kHz and receives Partial (open plus tail) and Commit words. The optional paragraph formatter is off. No local unsafe code, C bindings, LLM or browser weights. The session borrows its model and is recreated after input discontinuities. File compatibility and inference speed require verification with the selected artifacts.
+| Source language | Channel IDs | Pack |
+| --- | --- | --- |
+| `en` | `presstv`, `ifilmen` | `en-es-it-pt.tzf` |
+| `ar` | `alalam`, `alalam-syria`, `alkosar`, `ifilmarabic` | `ar.tzf` |
+| `es` | `hispan` | `en-es-it-pt.tzf` |
+| `fa` | All remaining channels by default | `fa.tzf` |
+
+The server also needs `silero_vad.onnx`. Each active station loads one pack and selects one language from `[channels.source].language` in the TOML catalog. The [pinned Rust runtime](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b) receives 16 kHz mono float PCM on one inference thread. A replacement recognition session uses the same language. Programme language changes are not detected automatically. Transcription can be inaccurate on mixed or unsupported speech.
+
+The list exposes `channel.source.language`. Status, WebSocket events and JSON history expose `language`. The overlay and transcript use that language's direction. If an optional pack cannot load, local video continues and `metrics.caption_error` reports `model_unavailable`. Install the pack and reopen the channel after the last viewer leaves and releases the session. [Live checks](benchmarks/live-languages.md)
 
 ## Enabling a source
 
@@ -101,7 +97,7 @@ Replace an open segment by segment_id. An empty partial clears it. Finals are im
 
 ## Timing and accessibility
 
-FFmpeg -copyts and ashowinfo pair 100 ms frames with 16 kHz sample ticks. Cue times are source milliseconds from the first PTS plus estimated word offsets grouped into segments. They are not wall time. A jump over 50 ms from the expected next frame starts another session. Short repeated reconnect windows are skipped up to 30 seconds. Audio older than 850 ms in the queue is discarded. Silence is processed by the native VAD.
+FFmpeg -copyts and ashowinfo pair 100 ms frames with 16 kHz sample ticks. Cue times are source milliseconds from the first PTS plus estimated word offsets grouped into segments. They are not wall time. A jump over 50 ms from the expected next frame starts another session. Short repeated reconnect windows are skipped up to 30 seconds. The direct-source queue discards frames older than 850 ms. Local TV allows 100 frames and 10 seconds of queue age. A full local queue can wait up to one two-second segment to admit the next frame. Silence is processed by the native VAD.
 
 HLS.js maps currentTime through initPTS/timescale per discontinuity with MPEG-TS wrap handling. This requires aligned renditions. Native playback without a reference uses arrival timing and skips historical overlays. Different live edges, pauses, missing PTS, alternate renditions or late recognition can produce gaps or drift. FFmpeg metadata format changes or missing timestamps can cause a restart. Validate every feed. No frame-accurate or word-accurate guarantee.
 

@@ -17,9 +17,9 @@ RESA helps Deaf and hard-of-hearing viewers follow Persian television. Read capt
 
 ## Watch Iranian TV on macOS
 
-Install Chrome, FFmpeg, Node 22 and Rust, then [set up the two local models](docs/guide.md#native-persian-recognition). From the repository root run `scripts/live-mac.command`. It opens [TV1 inside RESA](http://127.0.0.1:8080/#watch/tv1). Leave the terminal open. Use Ctrl+C to stop.
+Install Chrome, FFmpeg, Node 22 and Rust, then [install the local models](docs/guide.md#native-persian-recognition). From the repository root run `scripts/live-mac.command`. It opens [TV1 inside RESA](http://127.0.0.1:8080/#watch/tv1). Leave the terminal open. Use Ctrl+C to stop.
 
-Choose another station from the directory or the player. The first selection loads the official player, verifies the live window and fills a 30-second buffer. TinyASR runs locally once per active station. It recognizes Persian speech and does not translate other languages.
+Choose another station from the directory or the player. The first selection loads the official player, verifies the live window and fills a 30-second buffer. TinyASR runs locally once per active station. It transcribes the station's configured language without translation. Press TV and iFilm English use English, Al Alam, Al Alam Syria, Al Kawthar and iFilm Arabic use Arabic, and HispanTV uses Spanish. Other stations retain the Persian recognizer. [Language checks in Chrome](docs/benchmarks/live-languages.md)
 
 **Local viewing only.** The 68 sources are available for on-demand checks on loopback. Public redistribution remains unverified. [Per-channel evidence](docs/live-inventory.csv) · [Mac validation and limitations](docs/benchmarks/native-live.md) · [Delayed caption tests](docs/benchmarks/captions-30.md) · [Build instructions](docs/guide.md#local-setup)
 
