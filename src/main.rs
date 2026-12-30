@@ -12,6 +12,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
     let mut args = env::args().skip(1);
     let mode = args.next();
+    let live = mode.as_deref() == Some("--live");
     let film = mode.as_deref() == Some("--local-film");
     let demo = film || mode.as_deref() == Some("--local-demo");
     let tv = mode.as_deref() == Some("--local-tv");
@@ -64,6 +65,8 @@ async fn main() -> anyhow::Result<()> {
             channels.insert(id.into(), Arc::new(registry::Channel::new(spec)));
         }
         (Arc::new(channels), "127.0.0.1:8080".to_owned())
+    } else if live {
+        (resa::live::catalog(catalog()?), "127.0.0.1:8080".to_owned())
     } else if tv {
         let mut channels = (*catalog()?).clone();
         let mut spec = channels
@@ -131,15 +134,44 @@ async fn main() -> anyhow::Result<()> {
         .map(|dir| dir.join("index.m3u8").into_os_string().into_string())
         .transpose()
         .map_err(|_| anyhow::anyhow!("local TV playlist path must be UTF-8"))?;
-    for c in registry::admit(&registry, limit) {
-        jobs.spawn(pipeline::supervise(
-            c,
-            PathBuf::from(setting("RESA_MODELS", "models")),
-            stop.clone(),
-            local_playlist.clone(),
-        ));
+    let models = PathBuf::from(setting("RESA_MODELS", "models"));
+    let root = live.then(tempfile::tempdir).transpose()?;
+    let mut app = api::router(registry.clone(), stop.clone());
+    if let Some(root) = &root {
+        anyhow::ensure!(
+            limit > 0 && limit <= tokio::sync::Semaphore::MAX_PERMITS,
+            "invalid live channel limit"
+        );
+        for name in ["fa.tzf", "silero_vad.onnx"] {
+            anyhow::ensure!(models.join(name).is_file(), "missing model {name}");
+        }
+        anyhow::ensure!(
+            std::path::Path::new("scripts/live/node_modules/playwright-core/package.json")
+                .is_file(),
+            "run npm --prefix scripts/live ci --ignore-scripts first"
+        );
+        let capacity = Arc::new(resa::live::Pool::new(limit));
+        for c in registry.values().filter(|c| c.spec.enabled) {
+            std::fs::create_dir(root.path().join(&c.spec.id))?;
+            jobs.spawn(resa::live::watch(
+                c.clone(),
+                root.path().to_owned(),
+                models.clone(),
+                capacity.clone(),
+                stop.clone(),
+            ));
+        }
+        app = app.nest_service("/live-tv", ServeDir::new(root.path()));
+    } else {
+        for c in registry::admit(&registry, limit) {
+            jobs.spawn(pipeline::supervise(
+                c,
+                models.clone(),
+                stop.clone(),
+                local_playlist.clone(),
+            ));
+        }
     }
-    let mut app = api::router(registry, stop.clone());
     if let Some(dir) = local_tv {
         app = app.nest_service("/tv", ServeDir::new(dir));
     }

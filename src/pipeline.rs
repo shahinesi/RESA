@@ -72,7 +72,7 @@ fn fresh(modified: SystemTime, now: SystemTime) -> bool {
     now.duration_since(modified).unwrap_or_default() < Duration::from_secs(30)
 }
 
-pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<()> {
+pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<usize> {
     let file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
     anyhow::ensure!(
@@ -85,7 +85,16 @@ pub fn check_local_tv_playlist(path: &Path) -> anyhow::Result<()> {
         ongoing_hls(&playlist),
         "local TV needs an updating HLS media playlist"
     );
-    Ok(())
+    let mut seconds = 0.0;
+    for duration in playlist
+        .lines()
+        .filter_map(|line| line.strip_prefix("#EXTINF:"))
+    {
+        let value: f64 = duration.split(',').next().unwrap_or("").trim().parse()?;
+        anyhow::ensure!(value.is_finite() && value > 0., "invalid segment duration");
+        seconds += value;
+    }
+    Ok(seconds.floor() as usize)
 }
 
 fn ongoing_hls(playlist: &str) -> bool {
@@ -93,6 +102,16 @@ fn ongoing_hls(playlist: &str) -> bool {
         && playlist.lines().next() == Some("#EXTM3U")
         && playlist.lines().any(|line| line.starts_with("#EXTINF:"))
         && !playlist.lines().any(|line| line.trim() == "#EXT-X-ENDLIST")
+}
+
+// The local producer publishes two-second HLS segments in bursts. A full
+// queue can wait for one segment without abandoning the timestamped input.
+fn enqueue_timeout(media: &str) -> Duration {
+    if input::local_tv(media) {
+        Duration::from_secs(2)
+    } else {
+        Duration::from_millis(400)
+    }
 }
 
 async fn ingest(
@@ -107,14 +126,14 @@ async fn ingest(
         .playback
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("source unavailable"))?;
-    if media == LOCAL_TV {
+    if input::local_tv(media) {
         let path = local_playlist.ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
         check_local_tv_playlist(Path::new(path))?;
     }
     let args = input::args(media, local_playlist)
         .ok_or_else(|| anyhow::anyhow!("missing local TV input"))?;
     // A stopped local producer can leave a perfectly readable old playlist.
-    if media.starts_with('/') && !matches!(media, RECORDING | LOCAL_TV) {
+    if media.starts_with('/') && media != RECORDING && !input::local_tv(media) {
         let path = args
             .windows(2)
             .find(|a| a[0] == "-i")
@@ -185,7 +204,7 @@ async fn ingest(
                 source,
                 queued: Instant::now(),
             };
-            timeout(Duration::from_millis(400), tx.send(frame))
+            timeout(enqueue_timeout(media), tx.send(frame))
                 .await
                 .inspect_err(|_| ch.metrics().enqueue_timeouts += 1)?
                 .map_err(|_| anyhow::anyhow!("worker stopped"))?;
@@ -218,7 +237,7 @@ fn queue_limits(ch: &Channel) -> (usize, u64) {
         return (50, 5000);
     }
     match ch.spec.playback.as_deref() {
-        Some(LOCAL_TV) => (100, 10_000),
+        Some(media) if input::local_tv(media) => (100, 10_000),
         Some(RECORDING | FILM) => (50, 5_000),
         _ => (8, 850),
     }
@@ -230,8 +249,32 @@ fn decode(
     ready: tokio::sync::oneshot::Sender<()>,
 ) -> anyhow::Result<()> {
     let loading = Instant::now();
-    let model = asr::load(&dir)?;
-    let mut engine = asr::Persian::new(&model)?;
+    let language = ch.language();
+    let model = asr::load_language(&dir, language);
+    let session = model.as_ref().ok().and_then(|m| {
+        asr::Speech::for_language(m, language)
+            .ok()
+            .map(|engine| (m, engine))
+    });
+    let Some((model, mut engine)) = session else {
+        if !ch.on_demand() {
+            anyhow::bail!("could not initialize TinyASR for {}", language.code());
+        }
+        // Missing optional weights must not block the picture, show another
+        // language or record unrecognized audio as ASR input.
+        tracing::warn!(channel=%ch.spec.id, model=language.model_file(), "caption model unavailable");
+        ch.metrics().caption_error = Some("model_unavailable");
+        let _ = ready.send(());
+        while rx.blocking_recv().is_some() {
+            let mut s = ch.metrics();
+            s.queue_depth = rx.len();
+            if s.ffmpeg_pid.is_some() && s.phase == "connecting" {
+                s.phase = "live";
+            }
+        }
+        return Ok(());
+    };
+    ch.metrics().caption_error = None;
     ch.metrics().model_ms = loading.elapsed().as_millis() as u64;
     let _ = ready.send(());
     let mut anchor = 0;
@@ -258,11 +301,11 @@ fn decode(
         if previous.is_none_or(|(src, pts): (u64, i64)| {
             // A replaced local FFmpeg process can resume exactly where it
             // stopped. Keep the pending audio when timestamps are contiguous.
-            (src != frame.source && ch.spec.playback.as_deref() != Some(LOCAL_TV))
+            (src != frame.source && !ch.spec.playback.as_deref().is_some_and(input::local_tv))
                 || pts.abs_diff(frame.pts) > 800
         }) {
             if epoch > 0 {
-                engine = asr::Persian::new(&model)?;
+                engine = asr::Speech::for_language(model, language)?;
             }
             let mut stats = ch.metrics();
             stats.resets += 1;
@@ -356,6 +399,7 @@ pub async fn supervise(
         }
     }
     let mut stats = ch.metrics();
+    ch.release();
     stats.phase = "stopped";
     stats.queue_depth = 0;
     stats.retry_after_ms = 0;
@@ -383,6 +427,46 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn allow_one_segment_of_backpressure_only_on_delayed_local_tv() {
+        assert_eq!(
+            enqueue_timeout("/live-tv/presstv/index.m3u8"),
+            Duration::from_secs(2)
+        );
+        assert_eq!(enqueue_timeout(LOCAL_TV), Duration::from_secs(2));
+        assert_eq!(
+            enqueue_timeout("https://example.org/live.m3u8"),
+            Duration::from_millis(400)
+        );
+    }
+
+    #[test]
+    fn missing_language_pack_leaves_video_available_without_fake_asr_progress() {
+        let local = crate::live::catalog(
+            crate::registry::parse(include_str!("../configs/catalog.toml")).unwrap(),
+        );
+        let ch = &local["presstv"];
+        ch.metrics().ffmpeg_pid = Some(1);
+        ch.metrics().phase = "connecting";
+        let dir = tempfile::tempdir().unwrap();
+        let (tx, rx) = mpsc::channel(1);
+        let (notify, mut ready) = tokio::sync::oneshot::channel();
+        tx.try_send(Frame {
+            data: Box::new([0.; N]),
+            pts: 0,
+            source: 1,
+            queued: Instant::now(),
+        })
+        .unwrap();
+        drop(tx);
+        decode(ch.clone(), dir.path().to_owned(), rx, notify).unwrap();
+        assert!(ready.try_recv().is_ok());
+        let stats = ch.metrics();
+        assert_eq!(stats.phase, "live");
+        assert_eq!(stats.caption_error, Some("model_unavailable"));
+        assert_eq!(stats.audio_ms, 0);
+        assert!(ch.feed.snapshot().is_empty());
+    }
     #[test]
     fn rejects_stale_rolling_playlists() {
         let now = SystemTime::now();

@@ -1,3 +1,4 @@
+use crate::asr::Language;
 use crate::subtitle::Feed;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -46,6 +47,8 @@ pub struct Spec {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceInfo {
+    #[serde(default)]
+    pub language: Language,
     pub broadcaster: String,
     pub checked_on: String,
     pub audio: Status,
@@ -126,8 +129,12 @@ pub fn admit(channels: &Registry, limit: usize) -> Vec<Arc<Channel>> {
 #[derive(Default, Serialize)]
 pub struct Metrics {
     pub phase: &'static str,
+    pub session: Option<String>,
+    pub buffer_seconds: usize,
+    pub source_error: Option<&'static str>,
     pub reconnects: u64,
     pub model_ms: u64,
+    pub caption_error: Option<&'static str>,
     pub audio_ms: u64,
     pub inference_us: u64,
     pub queue_ms: u64,
@@ -175,8 +182,24 @@ impl Channel {
             dropped: 0.into(),
         }
     }
+    pub fn language(&self) -> Language {
+        self.spec
+            .source
+            .as_ref()
+            .map(|s| s.language)
+            .unwrap_or_default()
+    }
+    pub fn on_demand(&self) -> bool {
+        self.spec
+            .playback
+            .as_deref()
+            .is_some_and(|p| p.starts_with("/live-tv/"))
+    }
     pub fn claim(&self) -> bool {
         self.spec.enabled && !self.started.swap(true, Ordering::AcqRel)
+    }
+    pub(crate) fn release(&self) {
+        self.started.store(false, Ordering::Release);
     }
     pub fn metrics(&self) -> std::sync::MutexGuard<'_, Metrics> {
         self.stats.lock().unwrap_or_else(|e| e.into_inner())

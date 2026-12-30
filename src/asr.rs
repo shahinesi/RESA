@@ -1,11 +1,42 @@
 use crate::subtitle::Piece;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
+
 use tinyasr::{Event, Models, Session, Word};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    Fa,
+    En,
+    Ar,
+    Es,
+}
+
+impl Language {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Fa => "fa",
+            Self::En => "en",
+            Self::Ar => "ar",
+            Self::Es => "es",
+        }
+    }
+    pub fn model_file(self) -> &'static str {
+        match self {
+            Self::Fa => "fa.tzf",
+            Self::En | Self::Es => "en-es-it-pt.tzf",
+            Self::Ar => "ar.tzf",
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RecognitionError {
     #[error("model load failed: {0}")]
     Model(&'static str),
-    #[error("Persian session failed: {0}")]
+    #[error("TinyASR session failed: {0}")]
     Session(String),
 }
 pub trait Recognizer {
@@ -13,18 +44,28 @@ pub trait Recognizer {
     fn finish(&mut self, emit: &mut dyn FnMut(Piece));
 }
 pub fn load(dir: &Path) -> Result<Models, RecognitionError> {
-    let mut model = Models::load_file(dir.join("fa.tzf"), dir.join("silero_vad.onnx"))
+    load_language(dir, Language::Fa)
+}
+
+pub fn load_language(dir: &Path, language: Language) -> Result<Models, RecognitionError> {
+    let mut model = Models::load_file(dir.join(language.model_file()), dir.join("silero_vad.onnx"))
         .map_err(RecognitionError::Model)?;
     model.set_threads(1);
     Ok(model)
 }
-pub struct Persian<'m> {
+pub type Persian<'m> = Speech<'m>;
+pub struct Speech<'m> {
     inner: Session<'m>,
+    language: Language,
 }
-impl<'m> Persian<'m> {
+impl<'m> Speech<'m> {
     pub fn new(model: &'m Models) -> Result<Self, RecognitionError> {
+        Self::for_language(model, Language::Fa)
+    }
+    pub fn for_language(model: &'m Models, language: Language) -> Result<Self, RecognitionError> {
         Ok(Self {
-            inner: Session::new(model, "fa", Default::default())
+            language,
+            inner: Session::new(model, language.code(), Default::default())
                 .map_err(RecognitionError::Session)?,
         })
     }
@@ -94,7 +135,7 @@ fn phrase_len(words: &[Word]) -> usize {
     words.len()
 }
 
-fn convert(events: Vec<Event>, emit: &mut dyn FnMut(Piece)) {
+fn convert(language: Language, events: Vec<Event>, emit: &mut dyn FnMut(Piece)) {
     for event in events {
         let (words, done) = match event {
             Event::Partial { mut open, tail } => {
@@ -107,7 +148,7 @@ fn convert(events: Vec<Event>, emit: &mut dyn FnMut(Piece)) {
             Event::Replace(_) => continue,
         };
         if words.is_empty() && !done {
-            emit(Piece::new("", 0, 0, false));
+            emit(Piece::for_language(language, "", 0, 0, false));
         }
         let mut rest = words.as_slice();
         while !rest.is_empty() {
@@ -123,16 +164,22 @@ fn convert(events: Vec<Event>, emit: &mut dyn FnMut(Piece)) {
             }
             let start = (group[0].start * 1000.).round() as i64;
             let end = (group.iter().map(|w| w.end).fold(0.0, f32::max) * 1000.).round() as i64;
-            emit(Piece::new(&text, start, end.max(start + 1), done));
+            emit(Piece::for_language(
+                language,
+                &text,
+                start,
+                end.max(start + 1),
+                done,
+            ));
         }
     }
 }
-impl Recognizer for Persian<'_> {
+impl Recognizer for Speech<'_> {
     fn push(&mut self, pcm: &[f32], emit: &mut dyn FnMut(Piece)) {
-        convert(self.inner.push(pcm), emit)
+        convert(self.language, self.inner.push(pcm), emit)
     }
     fn finish(&mut self, emit: &mut dyn FnMut(Piece)) {
-        convert(self.inner.finish(), emit)
+        convert(self.language, self.inner.finish(), emit)
     }
 }
 
@@ -155,7 +202,9 @@ mod tests {
         let mut line = words("سلام خوبید ؟ من خوبم");
         line[2].join = true;
         let mut result = Vec::new();
-        convert(vec![Event::Commit(line)], &mut |p| result.push(p.text));
+        convert(Language::Fa, vec![Event::Commit(line)], &mut |p| {
+            result.push(p.text)
+        });
         assert_eq!(result, ["سلام خوبید؟", "من خوبم"]);
     }
     #[test]

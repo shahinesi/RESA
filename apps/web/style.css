@@ -165,6 +165,7 @@ nav svg { inline-size: 1.125rem; block-size: 1.125rem; }
 .station-art[data-mark="nasim"] { --mark-background: #f5e4d8; }
 .station-art:is([data-mark="uhd"],[data-mark="tehran"]) { --mark-background: #273044; }
 .station-art:is([data-mark="tamasha"],[data-mark="hispan"]) { --mark-background: #f5ebdf; }
+.station-art:is([data-mark="kerman"],[data-mark="ofogh"],[data-mark="alalam-syria"],[data-mark="khoozestan"]) { --mark-background: #273044; }
 .station-art[data-wordmark] { background: #dce8df; color: #203d32; }
 .station-art[data-wordmark="1"] { background: #e4e6f4; color: #303e69; }
 .station-art[data-wordmark="2"] { background: #f0e2d5; color: #65432d; }
