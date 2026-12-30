@@ -144,7 +144,7 @@ pub async fn watch(
             _ = idle(&ch) => { session.cancel(); run.await },
         };
         drop(permit);
-        ch.feed.clear();
+        clear_session(&ch);
         if stop.is_cancelled() {
             break;
         }
@@ -200,6 +200,22 @@ pub async fn watch(
             }
         }
     }
+}
+
+// Called only after the audio worker has drained. Keep lifetime counters and
+// the epoch monotonic, but never report the previous programme's timestamps
+// as evidence for a new session (which can start with silence).
+fn clear_session(ch: &Channel) {
+    ch.feed.clear();
+    let mut s = ch.metrics();
+    s.last_final_unix_ms = 0;
+    s.last_input_unix_ms = 0;
+    s.last_frame_unix_ms = 0;
+    s.last_playlist_attempt_unix_ms = 0;
+    s.last_segment_attempt_unix_ms = 0;
+    s.last_input_pts = None;
+    s.recovery_started = None;
+    s.recovered_in_ms = None;
 }
 
 async fn produce(
@@ -294,4 +310,35 @@ async fn produce(
         let _ = worker.await;
     }
     Ok(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::subtitle::Piece;
+
+    #[test]
+    fn new_session_cannot_inherit_old_caption_or_audio_activity() {
+        let channels =
+            catalog(crate::registry::parse(include_str!("../configs/catalog.toml")).unwrap());
+        let ch = &channels["tv1"];
+        ch.feed.publish(1, Piece::new("سلام", 100, 500, true));
+        {
+            let mut s = ch.metrics();
+            s.resets = 1;
+            s.audio_ms = 5000;
+            s.last_input_pts = Some(1600);
+            s.last_input_unix_ms = 11;
+            s.last_frame_unix_ms = 12;
+            s.last_final_unix_ms = 13;
+        }
+        clear_session(ch);
+        assert!(ch.feed.snapshot().is_empty());
+        let s = ch.metrics();
+        assert_eq!((s.resets, s.audio_ms), (1, 5000));
+        assert_eq!(s.last_input_pts, None);
+        assert_eq!(s.last_input_unix_ms, 0);
+        assert_eq!(s.last_frame_unix_ms, 0);
+        assert_eq!(s.last_final_unix_ms, 0);
+    }
 }

@@ -34,7 +34,7 @@ function buttons() {
   el('cc').setAttribute('aria-pressed',String(captions))
 }
 buttons()
-el('cc').onclick = () => { captions = !captions; storage.write('cc',String(captions)); buttons(); render() }
+el('cc').onclick = () => { captions = !captions; storage.write('cc',String(captions)); buttons(); render(); state() }
 el('toggle').onclick = () => {
   const show = transcript.classList.contains('sr-only')
   showTranscript(show)
@@ -242,12 +242,17 @@ function state() {
   if(!active||!selectable(active)) return
   const channelState=active?.state
   playbackLabel(active)
-  statusText.textContent = !connected ? 'در حال اتصال به زیرنویس…' :
+  const label = !connected ? 'در حال اتصال به زیرنویس…' :
     channelState && ['reconnecting','degraded','offline'].includes(channelState) ? healthLabels[channelState] :
     stage.classList.contains('waiting') && video.readyState<3 ? 'در حال دریافت تصویر…' :
     waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
+    !captions ? 'نمایش زیرنویس خاموش است' :
+    localLive(active.channel) && !log.childElementCount ?
+      cues.some(c=>canAnnounce(c,offset)) ? 'متن نهایی آماده است · در انتظار زمان نمایش' :
+      'در انتظار متن نهایی از گفتار فارسی…' :
     offset===undefined ? 'زیرنویس متصل · زمان‌بندی تقریبی' : 'زیرنویس متصل · زمان‌بندی پخش'
+  if(statusText.textContent!==label) statusText.textContent=label
 }
 const announced = new WeakSet<Cue>()
 function render() {
@@ -267,6 +272,7 @@ function render() {
     const line=document.createElement('p')
     line.textContent=cue.text
     log.append(line)
+    if (log.childElementCount===1) state()
     if (log.childElementCount>32) log.firstElementChild?.remove()
     if (follow) log.scrollTop=log.scrollHeight
     announced.add(cue)
@@ -281,6 +287,7 @@ function receive(c:Cue) {
   if (result==='reset') log.replaceChildren()
   cues=queue.items
   render()
+  if (result==='reset' || (c.is_final && !log.childElementCount)) state()
 }
 function connect(id:string, gen:number, attempt=0) {
   if (gen!==generation) return
