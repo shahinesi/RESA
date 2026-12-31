@@ -14,3 +14,7 @@ The buffering explanation is a hypothesis until validated by the controlled atte
 ## Result
 
 The half-open run passed TV1 playback and recovered from an intentional FFmpeg interruption in 5,349 ms. With TV2 active, the same 15-second timeout recurred. The run stopped before four channels. The experimental input flags were reverted. The circuit remains open pending guidance on the next investigation. The paired metadata/PCM reader needs further investigation before a production release.
+
+## CI checkout fingerprint
+
+The initial GitHub Actions checkout failed with Git exit 128 and `couldn't find remote ref` for a 64-character merge object ID. The checkout action retried three times. The runner reported Git 2.56.1 and initialized the default repository format. The [checkout v4 source](https://github.com/actions/checkout/blob/v4/src/input-helper.ts) recognizes 40-character explicit SHA inputs, and the [Git documentation](https://git-scm.com/docs/git-init) describes the separate SHA-1 and SHA-256 formats. A single local half-open fetch succeeded after initializing a SHA-256 repository. The workflow now selects the format from the event ID and verifies the fetched revision.

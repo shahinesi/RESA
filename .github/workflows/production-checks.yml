@@ -2,14 +2,28 @@ name: Production checks
 on:
   pull_request:
   push:
-    branches: [main, feat/production-hardening]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the event revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${#GITHUB_SHA}" in
+            40) format=sha1 ;;
+            64) format=sha256 ;;
+            *) echo "Unsupported Git object format"; exit 1 ;;
+          esac
+          git init --quiet --object-format="$format" .
+          auth=$(printf '%s' "x-access-token:$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.0'

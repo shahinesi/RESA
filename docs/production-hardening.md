@@ -28,6 +28,8 @@ Rust formatting, tests, Clippy, release build, frontend tests, frontend producti
 
 Docker Engine was unavailable on the Mac. The actual build failed to connect to `unix:///var/run/docker.sock` with `no such file or directory`. The standalone `docker-compose config -q` succeeded. Linux container startup, browser capture, H.264 playback, resource limits and multi-architecture builds remain unverified until a Linux runner passes the build and smoke test. Real publisher access from the deployment network also needs validation.
 
+The first CI checkout failed before any build step. This repository uses 64-character SHA-256 Git object IDs, and checkout initialized a SHA-1 repository. A controlled local SHA-256 initialization and fetch of the PR merge ref succeeded. The workflow now initializes the matching object format and verifies the event revision before running checks. See the [failure fingerprint](production-hardening-failures.md).
+
 ## Resource and recovery results
 
 The controlled half-open trial used native Chrome with a 30-second buffer. TV1 and TV2 both played video and decoded audio, and final captions were observed on screen. The planned TV1 audio-process interruption recovered in 5,349 ms. The two-channel phase then encountered an unplanned TV2 ingest timeout. The test stopped before the four-channel phase. This is an open release blocker.
