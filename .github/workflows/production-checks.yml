@@ -1,0 +1,43 @@
+name: Production checks
+on:
+  pull_request:
+  push:
+    branches: [main, feat/production-hardening]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Install Rust
+        run: rustup toolchain install 1.91.0 --profile minimal --component rustfmt --component clippy
+      - name: Rust checks
+        run: |
+          cargo +1.91.0 fmt --check
+          cargo +1.91.0 clippy --locked --all-targets -- -D warnings
+          cargo +1.91.0 test --locked
+          cargo +1.91.0 build --locked --release
+      - name: Web checks
+        run: |
+          npm --prefix apps/web ci --ignore-scripts --no-audit --no-fund
+          bash scripts/test-web.sh
+          npm --prefix apps/web run build
+          npm --prefix scripts/live ci --ignore-scripts --no-audit --no-fund
+          node --test scripts/live/*.test.cjs
+      - name: Build and smoke-test production image
+        run: |
+          docker compose config -q
+          docker build -t resa-ci .
+          docker run --rm --read-only --tmpfs /tmp:size=512m --shm-size=512m --cap-drop=ALL --security-opt=no-new-privileges --entrypoint node resa-ci -e '
+            const { chromium } = require("/app/scripts/live/node_modules/playwright-core");
+            (async () => {
+              const browser = await chromium.launch({executablePath: "/usr/bin/chromium", headless: true});
+              const page = await browser.newPage();
+              await page.goto("about:blank");
+              await browser.close();
+            })().catch(error => { console.error(error); process.exitCode = 1; });
+          '

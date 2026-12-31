@@ -405,14 +405,23 @@ pub async fn supervise(
     stats.retry_after_ms = 0;
     tracing::info!(channel=%ch.spec.id,"worker stopped");
 }
+fn retry_delay(failures: &mut u32, seed: u64) -> Duration {
+    if *failures >= 5 {
+        *failures = 0;
+        Duration::from_secs(60) + Duration::from_millis(seed % 1000)
+    } else {
+        let delay = backoff(*failures, seed);
+        *failures += 1;
+        delay
+    }
+}
 async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, component: &str) {
     let seed = ch
         .spec
         .id
         .bytes()
         .fold(now_ms(), |h, b| h.wrapping_mul(31).wrapping_add(b as u64));
-    let delay = backoff(*failures, seed);
-    *failures = failures.saturating_add(1);
+    let delay = retry_delay(failures, seed);
     {
         let mut s = ch.metrics();
         s.phase = "backoff";
@@ -427,6 +436,13 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn repeated_ingest_failures_cool_down_before_retrying() {
+        let mut failures = 0;
+        for seconds in [1, 2, 4, 8, 16, 60, 1] {
+            assert_eq!(retry_delay(&mut failures, 0), Duration::from_secs(seconds));
+        }
+    }
     #[test]
     fn allow_one_segment_of_backpressure_only_on_delayed_local_tv() {
         assert_eq!(

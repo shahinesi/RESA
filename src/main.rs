@@ -12,7 +12,41 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
     let mut args = env::args().skip(1);
     let mode = args.next();
+    anyhow::ensure!(
+        matches!(
+            mode.as_deref(),
+            None | Some("--live" | "--local-film" | "--local-demo" | "--local-tv" | "--mana")
+        ),
+        "unknown mode"
+    );
     let live = mode.as_deref() == Some("--live");
+    let live_origin = if live {
+        env::var("RESA_LIVE_ORIGIN")
+            .ok()
+            .map(|value| {
+                let url = url::Url::parse(&value).context("invalid RESA_LIVE_ORIGIN")?;
+                anyhow::ensure!(
+                    matches!(url.scheme(), "http" | "https")
+                        && url.host_str().is_some()
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.path() == "/"
+                        && url.query().is_none()
+                        && url.fragment().is_none()
+                        && url.origin().ascii_serialization() == value,
+                    "RESA_LIVE_ORIGIN must be an origin without a trailing slash"
+                );
+                anyhow::ensure!(
+                    url.scheme() == "https"
+                        || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+                    "non-loopback origin requires HTTPS"
+                );
+                Ok::<_, anyhow::Error>(value)
+            })
+            .transpose()?
+    } else {
+        None
+    };
     let film = mode.as_deref() == Some("--local-film");
     let demo = film || mode.as_deref() == Some("--local-demo");
     let tv = mode.as_deref() == Some("--local-tv");
@@ -66,7 +100,21 @@ async fn main() -> anyhow::Result<()> {
         }
         (Arc::new(channels), "127.0.0.1:8080".to_owned())
     } else if live {
-        (resa::live::catalog(catalog()?), "127.0.0.1:8080".to_owned())
+        {
+            let bind = setting("RESA_LIVE_BIND", "127.0.0.1:8080");
+            let loopback = bind.parse::<std::net::SocketAddr>()?.ip().is_loopback();
+            anyhow::ensure!(
+                loopback || live_origin.is_some(),
+                "non-loopback live bind requires RESA_LIVE_ORIGIN"
+            );
+            let channels = resa::live::catalog(catalog()?);
+            let selected = match env::var("RESA_LIVE_CHANNELS") {
+                Ok(selection) => resa::live::select_catalog(channels, &selection)?,
+                Err(_) if loopback => channels,
+                Err(_) => anyhow::bail!("non-loopback live bind requires RESA_LIVE_CHANNELS"),
+            };
+            (selected, bind)
+        }
     } else if tv {
         let mut channels = (*catalog()?).clone();
         let mut spec = channels
@@ -136,7 +184,8 @@ async fn main() -> anyhow::Result<()> {
         .map_err(|_| anyhow::anyhow!("local TV playlist path must be UTF-8"))?;
     let models = PathBuf::from(setting("RESA_MODELS", "models"));
     let root = live.then(tempfile::tempdir).transpose()?;
-    let mut app = api::router(registry.clone(), stop.clone());
+    let mut app = api::router_with_origin(registry.clone(), stop.clone(), live_origin);
+    let mut live_pool = None;
     if let Some(root) = &root {
         anyhow::ensure!(
             limit > 0 && limit <= tokio::sync::Semaphore::MAX_PERMITS,
@@ -145,12 +194,22 @@ async fn main() -> anyhow::Result<()> {
         for name in ["fa.tzf", "silero_vad.onnx"] {
             anyhow::ensure!(models.join(name).is_file(), "missing model {name}");
         }
+        if !listener.local_addr()?.ip().is_loopback() {
+            for channel in registry.values().filter(|c| c.spec.enabled) {
+                let name = channel.language().model_file();
+                anyhow::ensure!(
+                    models.join(name).is_file(),
+                    "missing selected channel model {name}"
+                );
+            }
+        }
         anyhow::ensure!(
             std::path::Path::new("scripts/live/node_modules/playwright-core/package.json")
                 .is_file(),
             "run npm --prefix scripts/live ci --ignore-scripts first"
         );
         let capacity = Arc::new(resa::live::Pool::new(limit));
+        live_pool = Some(capacity.clone());
         for c in registry.values().filter(|c| c.spec.enabled) {
             std::fs::create_dir(root.path().join(&c.spec.id))?;
             jobs.spawn(resa::live::watch(
@@ -211,6 +270,9 @@ async fn main() -> anyhow::Result<()> {
         if let Err(error) = done {
             tracing::error!(%error, "channel task stopped");
         }
+    }
+    if let Some(pool) = live_pool {
+        pool.shutdown().await;
     }
     result?;
     Ok(())

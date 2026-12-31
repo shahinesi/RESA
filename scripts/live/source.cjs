@@ -40,10 +40,14 @@ async function play(context, id, dir, signal) {
     if (id === 'azarbayjan' && !evidence.westAzerbaijanTV) return 7
     if (evidence.invalid || !(evidence.segments || evidence.dash)) return 5
 
+    const encoderOptions = process.platform === 'darwin'
+      ? ['-c:v','h264_videotoolbox','-b:v','1450k','-g','50','-bf','0','-realtime','1']
+      : ['-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-threads','2',
+         '-pix_fmt','yuv420p','-b:v','1450k','-g','50','-bf','0']
     const args = [
       '-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','pipe','-f','webm','-i','pipe:0',
       '-map','0:v:0','-map','0:a:0','-vf','scale=768:432:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=768:432:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25',
-      '-c:v','h264_videotoolbox','-b:v','1450k','-g','50','-bf','0','-realtime','1',
+      ...encoderOptions,
       '-af','aresample=async=1000','-c:a','aac','-ar','48000','-b:a','96k',
       '-f','hls','-hls_time','2','-hls_list_size','66','-hls_start_number_source','epoch',
       '-hls_flags','delete_segments+omit_endlist+temp_file','index.m3u8'
@@ -115,10 +119,19 @@ async function play(context, id, dir, signal) {
 async function main() {
   const input = createInterface({input:process.stdin})
   input.pause()
-  const browser = await chromium.launch({channel:'chrome',headless:true})
+  const browser = await chromium.launch(process.platform === 'darwin'
+    ? {channel:'chrome',headless:true}
+    : {executablePath:process.env.RESA_CHROMIUM || '/usr/bin/chromium',headless:true})
   const context = await browser.newContext()
-  let active, timer
-  browser.on('disconnected', () => process.exit(1))
+  let active, timer, closing = false
+  const shutdown = () => {
+    if (closing) return
+    closing = true
+    clearTimeout(timer)
+    active?.abort()
+    void browser.close().finally(()=>process.exit(0))
+  }
+  browser.on('disconnected', () => process.exit(closing ? 0 : 1))
   input.on('line', line=>{
     if (line === 'stop') { active?.abort(); return }
     if (active) process.exit(1)
@@ -133,7 +146,8 @@ async function main() {
         timer=setTimeout(()=>browser.close(),90000)
       })
   })
-  input.on('close',()=>{active?.abort();void browser.close()})
+  input.on('close',shutdown)
+  for (const signal of ['SIGTERM','SIGINT']) process.on(signal,shutdown)
   input.resume()
 }
 main().catch(()=>process.exit(1))

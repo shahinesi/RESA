@@ -26,8 +26,17 @@ use tokio_util::sync::CancellationToken;
 struct App {
     channels: Registry,
     stop: CancellationToken,
+    live_origin: Option<String>,
 }
 pub fn router(channels: Registry, stop: CancellationToken) -> Router {
+    router_with_origin(channels, stop, None)
+}
+
+pub fn router_with_origin(
+    channels: Registry,
+    stop: CancellationToken,
+    live_origin: Option<String>,
+) -> Router {
     Router::new()
         .route("/api/v1/health", get(|| async { Json(json!({"ok":true})) }))
         .route("/api/v1/ready", get(ready))
@@ -36,7 +45,11 @@ pub fn router(channels: Registry, stop: CancellationToken) -> Router {
         .route("/api/v1/channels/{id}/status", get(status))
         .route("/api/v1/channels/{id}/subtitles", get(history))
         .route("/api/v1/channels/{id}/live", get(live))
-        .with_state(App { channels, stop })
+        .with_state(App {
+            channels,
+            stop,
+            live_origin,
+        })
 }
 type Error = (StatusCode, Json<Value>);
 fn lookup(app: &App, id: &str) -> Result<Arc<Channel>, Error> {
@@ -197,12 +210,15 @@ async fn live(
     ws: WebSocketUpgrade,
 ) -> Result<Response, Error> {
     let c = lookup(&a, &id)?;
-    if c.on_demand()
-        && !matches!(
-            headers.get("origin").and_then(|h| h.to_str().ok()),
+    let origin = headers.get("origin").and_then(|h| h.to_str().ok());
+    let permitted = match a.live_origin.as_deref() {
+        Some(allowed) => origin == Some(allowed),
+        None => matches!(
+            origin,
             Some("http://127.0.0.1:8080" | "http://localhost:8080")
-        )
-    {
+        ),
+    };
+    if c.on_demand() && !permitted {
         return Err((StatusCode::FORBIDDEN, Json(json!({"error":"origin"}))));
     }
     if let Some(origin) = headers.get("origin") {

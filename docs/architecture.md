@@ -1,8 +1,10 @@
 # RESA architecture
 
-## Native viewing on macOS
+## Demand-driven live viewing
 
-`--live` binds to 127.0.0.1:8080. Each station has a watcher. An origin-checked caption socket requests a slot. The default limit is one. A slot reuses an isolated Chrome instance and creates a fresh publisher page for each activation. The browser handles the publisher’s redirects, headers and short-lived URLs. Only clear output of the playing video element goes to FFmpeg on stdin. The HLS window lives under a private temporary directory and expires with the session. A three-second grace period accommodates quick socket recovery. After 90 idle seconds the publisher browser exits.
+`--live` binds to 127.0.0.1:8080 by default. Each station has a watcher. An origin-checked caption socket requests a slot. The default limit is one. A slot reuses an isolated Chrome instance and creates a fresh publisher page for each activation. The browser handles the publisher’s redirects, headers and short-lived URLs. Only clear output of the playing video element goes to FFmpeg on stdin. The HLS window lives under a private temporary directory and expires with the session. A three-second grace period accommodates quick socket recovery. After 90 idle seconds the publisher browser exits.
+
+Linux uses Chromium and a software H.264 encoder. Network binds require an exact `RESA_LIVE_ORIGIN` and an explicit `RESA_LIVE_CHANNELS` selection. An empty selection enables no sources. The selection records operator intent and does not establish redistribution rights. See [Linux deployment](staging.md).
 
 A playlist must advance, the video clock and decoded audio counter must move and the local window must contain at least four seconds before recognition starts. The viewer waits for the selected buffer. All viewers of one channel use the same local HLS and timestamped PCM worker. Changing stations drops the old caption queue. An audio worker restart retains the existing overlap/PTS and caption continuity logic. A new publisher session gets a new media path.
 
@@ -32,7 +34,7 @@ Target steady-state partial latency in seconds: source 1.5, PCM 0.1, recognition
 
 ## Product routes and monitoring
 
-The home route renders a catalog without subscribing. The watch hash selects a channel by ID. Every selection has a generation counter. Leaving watch closes the socket, destroys HLS, releases the media element and clears the previous cue queue and transcript. Delayed clock mapping and caption handoff remain in the original player and timing helpers. Playback failure permits three delayed retries and a manual restart. Health polling removes stale live badges when the API fails. Preferences and the most recent successfully played channel ID stay in browser storage.
+The home route renders a catalog without subscribing. The watch hash selects a channel by ID. Every selection has a generation counter. Leaving watch closes the socket, destroys HLS, releases the media element and clears the previous cue queue and transcript. Delayed clock mapping and caption handoff remain in the original player and timing helpers. Playback retries use increasing delays followed by a cooldown. Same-channel retries retain the caption queue, which checks clock continuity on the next cue. A manual restart is also available. Health polling removes stale live badges when the API fails. Preferences and the most recent successfully played channel ID stay in browser storage.
 
 Local rolling sources must have a playlist modified within 30 seconds when opening. A stalled presentation timestamp or missing frame for 15 seconds ends the ingestion attempt. The status endpoint separates repeated overlap, late frames and enqueue timeouts. Recovery time measures from supervisor backoff to the first processed frame. The 100 ms PCM windows, bounded queues, recognizer, message sequence and caption history are unchanged. The film mode uses the same queue limits as the other local replays. Only the local process serves the film directory. The Linux configuration uses HTTPS sources reviewed by the operator.
 

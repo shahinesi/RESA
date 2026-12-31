@@ -77,3 +77,7 @@ Follow the [local setup guide](docs/guide.md#local-setup) to rebuild after an up
 ---
 
 [GPL-3.0-only](LICENSE)　·　[Third-party licenses](docs/dependencies.md)　·　[Security](SECURITY.md)　·　[Accessibility checks](docs/validation.md)
+
+## Production hardening
+
+See the [engineering audit](docs/production-hardening.md) and [Linux deployment guide](docs/staging.md) for validation results, source authorization, and deployment blockers.

@@ -38,6 +38,15 @@ impl Browser {
             .await?;
         Ok(())
     }
+    async fn close(mut self) {
+        self.child.stdin.take();
+        if timeout(Duration::from_secs(5), self.child.wait())
+            .await
+            .is_err()
+        {
+            let _ = self.child.kill().await;
+        }
+    }
 }
 
 pub struct Pool {
@@ -58,6 +67,14 @@ impl Pool {
             }
         }
         Browser::launch()
+    }
+    pub async fn shutdown(&self) {
+        let browsers = std::mem::take(&mut *self.idle.lock().await);
+        let mut closing = tokio::task::JoinSet::new();
+        for browser in browsers {
+            closing.spawn(browser.close());
+        }
+        while closing.join_next().await.is_some() {}
     }
 }
 
@@ -81,6 +98,36 @@ pub fn catalog(registry: Registry) -> Registry {
             })
             .collect(),
     )
+}
+
+/// Restrict network deployments to the operator's reviewed channel list.
+pub fn select_catalog(registry: Registry, selection: &str) -> anyhow::Result<Registry> {
+    let ids: std::collections::BTreeSet<_> = selection
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .collect();
+    for id in &ids {
+        anyhow::ensure!(
+            registry.get(*id).is_some_and(|c| c.spec.enabled),
+            "unknown or unavailable RESA_LIVE_CHANNELS entry: {id}"
+        );
+    }
+    Ok(Arc::new(
+        registry
+            .iter()
+            .map(|(id, ch)| {
+                if ids.contains(id.as_str()) {
+                    (id.clone(), ch.clone())
+                } else {
+                    let mut spec = ch.spec.clone();
+                    spec.enabled = false;
+                    spec.playback = None;
+                    (id.clone(), Arc::new(Channel::new(spec)))
+                }
+            })
+            .collect(),
+    ))
 }
 
 async fn idle(ch: &Channel) {
@@ -159,16 +206,15 @@ pub async fn watch(
         let code = result.unwrap_or(-1);
         let restricted = code == 3;
         let ended = code == 4;
-        let delay = pipeline::backoff(failures - 1, now_ms());
+        let cooldown = ended || failures >= 3;
+        let delay = if cooldown {
+            Duration::from_secs(60)
+        } else {
+            pipeline::backoff(failures - 1, now_ms())
+        };
         {
             let mut s = ch.metrics();
-            s.phase = if restricted {
-                "restricted"
-            } else if ended || failures >= 3 {
-                "unavailable"
-            } else {
-                "backoff"
-            };
+            s.phase = if restricted { "restricted" } else { "backoff" };
             s.source_error = Some(match code {
                 -1 => "producer_start",
                 2 => "player_timeout",
@@ -187,7 +233,7 @@ pub async fn watch(
             };
             tracing::warn!(channel=%ch.spec.id, phase=s.phase, reason=s.source_error, "publisher stopped");
         }
-        if restricted || ended || failures >= 3 {
+        if restricted {
             while ch.feed.clients() > 0 && !stop.is_cancelled() {
                 sleep(Duration::from_millis(250)).await;
             }
@@ -196,7 +242,7 @@ pub async fn watch(
             tokio::select! {
                 _ = stop.cancelled() => break,
                 _ = idle(&ch) => {ch.metrics().phase = "idle";},
-                _ = sleep(delay) => {},
+                _ = sleep(delay) => { if cooldown { failures = 0; } },
             }
         }
     }
@@ -237,9 +283,13 @@ async fn produce(
         &ch.spec.id
     };
     let mut browser = pool.get().await?;
-    browser
+    if let Err(error) = browser
         .send(&format!("{}\n", serde_json::json!([id, temp.path()])))
-        .await?;
+        .await
+    {
+        browser.close().await;
+        return Err(error);
+    }
     let mut finished = false;
     let mut worker = None;
     let mut verified = false;
@@ -306,6 +356,8 @@ async fn produce(
     }
     if finished {
         pool.idle.lock().await.push(browser);
+    } else {
+        browser.close().await;
     }
     if let Some(worker) = worker {
         let _ = worker.await;
@@ -317,6 +369,23 @@ async fn produce(
 mod tests {
     use super::*;
     use crate::subtitle::Piece;
+
+    #[test]
+    fn network_selection_is_explicit_and_validated() {
+        let channels =
+            catalog(crate::registry::parse(include_str!("../configs/catalog.toml")).unwrap());
+        let selected = select_catalog(channels.clone(), "tv1, tv3").unwrap();
+        assert!(selected["tv1"].on_demand());
+        assert!(!selected["tv2"].spec.enabled);
+        assert!(selected["tv2"].spec.playback.is_none());
+        assert!(
+            select_catalog(channels.clone(), "")
+                .unwrap()
+                .values()
+                .all(|c| !c.spec.enabled)
+        );
+        assert!(select_catalog(channels, "unknown").is_err());
+    }
 
     #[test]
     fn new_session_cannot_inherit_old_caption_or_audio_activity() {

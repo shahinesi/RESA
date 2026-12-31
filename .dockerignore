@@ -17,3 +17,11 @@
 !apps/web/vite.config.js
 !apps/web/index.html
 !apps/web/style.css
+!scripts/live/pages.json
+!scripts/live/source.cjs
+!scripts/live/inspect.cjs
+!scripts/live/package.json
+!scripts/live/package-lock.json
+!apps/web/public/stations/*.webp
+!apps/web/public/stations/*.svg
+!apps/web/public/stations/*.png

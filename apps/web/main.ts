@@ -339,7 +339,7 @@ async function localWindow(c:Channel, gen:number):Promise<string|undefined> {
   }
 }
 
-async function select(c:Channel, attempt=0) {
+async function select(c:Channel, attempt=0, resume=false) {
   const gen=++generation
   current=c
   modelUnavailable=false
@@ -367,9 +367,11 @@ async function select(c:Channel, attempt=0) {
   video.load()
   video.hidden=true
   el<HTMLButtonElement>('expand').disabled=true
-  log.replaceChildren()
-  cues=[]
-  queue=new CaptionQueue()
+  if (!resume) {
+    log.replaceChildren()
+    cues=[]
+    queue=new CaptionQueue()
+  }
   directory()
   el('name').textContent=c.name
   el('watchMark').replaceChildren(stationMark(c,true))
@@ -403,11 +405,10 @@ async function select(c:Channel, attempt=0) {
     if(gen!==generation||failed) return
     failed=true
     const retry=attempt<3
-    if(!retry && localLive(c)){ generation++; socket?.close() }
-    message('پخش متوقف شد',retry?'در حال اتصال دوباره…':'اتصال به منبع برقرار نشد.',true)
-    if(retry) window.setTimeout(()=>{
-      if(gen===generation) void select(c,attempt+1)
-    },2000*2**attempt+Math.random()*500)
+    message('پخش متوقف شد',retry?'در حال اتصال دوباره…':'تلاش دوباره پس از کمی توقف…',true)
+    window.setTimeout(()=>{
+      if(gen===generation) void select(c,retry?attempt+1:0,true)
+    },(retry?2000*2**attempt:30000)+Math.random()*500)
     video.pause()
     hls?.stopLoad()
   }
