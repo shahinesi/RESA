@@ -63,8 +63,9 @@ async function main(){
      null,{timeout:120000}).then(()=>true,()=>false)))
    console.error(JSON.stringify({count,ready}))
    if(ready.some(v=>!v))failed=true
+   if(process.env.INGEST_ONLY && ready.some(v=>!v)) throw Error('Not all channels started playback')
    const start=Date.now(), duration=Number(process.env.WATCH_SECONDS||90)
-   let baseline
+   let baseline, previous, progressAt=Array(count).fill(start)
    let disrupted=false
    while(Date.now()-start<duration*1000){
     const channels=await Promise.all(ids.slice(0,count).map(status))
@@ -76,15 +77,24 @@ async function main(){
     const matched=visual.map((v,i)=>finals[i].has(v.caption))
     // Only counters leave the browser.
     console.log(JSON.stringify({time:new Date().toISOString(),count,elapsed:Math.round((Date.now()-start)/1000),
-      processes:processes(),channels:channels.map(s=>({state:s.state,audioMs:s.metrics.audio_ms,
+      ...(process.env.INGEST_ONLY ? {} : {processes:processes()}),channels:channels.map(s=>({state:s.state,audioMs:s.metrics.audio_ms,
         inferenceUs:s.metrics.inference_us,late:s.metrics.late_frames,reconnects:s.metrics.reconnects,
         clients:s.clients,session:s.metrics.session,rtf:s.rtf})),
       playback:visual.map(({time,frames,audio})=>({time,frames,audio})),matched,foreign:foreign.slice(0,count),
       finals:finals.slice(0,count).map(s=>s.size)}))
     baseline ??= channels.map(s=>s.metrics.reconnects)
+    if(process.env.INGEST_ONLY && previous) {
+     for(let i=0;i<count;i++){
+      if(channels[i].metrics.audio_ms>previous.channels[i].metrics.audio_ms &&
+         visual[i].frames>previous.visual[i].frames && visual[i].audio>previous.visual[i].audio)
+       progressAt[i]=Date.now()
+      if(Date.now()-progressAt[i]>20000) throw Error('Playback or audio stalled: '+ids[i])
+     }
+    }
+    previous={channels,visual}
     if(channels.some((s,i)=>s.metrics.reconnects>baseline[i]+(count===1 && i===0 && disrupted?1:0)))
       throw Error('Unexpected audio reconnect during controlled run')
-    if(count===1 && !disrupted && Date.now()-start>20000 && channels[0].metrics.ffmpeg_pid){
+    if(!process.env.INGEST_ONLY && count===1 && !disrupted && Date.now()-start>20000 && channels[0].metrics.ffmpeg_pid){
      const s=channels[0]
      assert.ok(s.metrics.ffmpeg_pid)
      const parent=execFileSync('ps',['-p',String(s.metrics.ffmpeg_pid),'-o','ppid='],{encoding:'utf8'}).trim()
@@ -95,7 +105,7 @@ async function main(){
     await sleep(5000)
    }
   }
-  assert.ok(finals.slice(0,active).every(s=>s.size>0))
+  if(!process.env.INGEST_ONLY) assert.ok(finals.slice(0,active).every(s=>s.size>0))
   assert.ok(foreign.every(n=>n===0))
   if(failed) process.exitCode=1
  }finally{await browser.close()}

@@ -4,6 +4,7 @@ const { chromium } = require('playwright-core')
 const { spawn } = require('node:child_process')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { observe } = require('./inspect.cjs')
+const { startCapture } = require('./capture.cjs')
 const pages = require('./pages.json')
 
 const { createInterface } = require('node:readline')
@@ -59,30 +60,13 @@ async function play(context, id, dir, signal) {
     await page.exposeBinding('sendLive', ({frame}, chunk) => {
       if (frame !== page.mainFrame() || new URL(frame.url()).origin !== origin ||
           typeof chunk !== 'string' || chunk.length > 4000000 || signal.aborted) return
-      return new Promise(resolve => encoder.stdin.write(Buffer.from(chunk,'base64'), () => resolve()))
+      return new Promise((resolve, reject) => encoder.stdin.write(
+        Buffer.from(chunk,'base64'), error => error ? reject(error) : resolve()))
     })
-    await page.evaluate(() => {
-      const v = document.querySelector('video')
-      if (!v || v.mediaKeys || v.paused || !v.videoWidth) throw Error()
-      v.muted = false
-      v.volume = 1
-      const recorder = new MediaRecorder(v.captureStream(), {
-        mimeType:'video/webm;codecs=vp8,opus', videoBitsPerSecond:1800000
-      })
-      if (!recorder.stream.getAudioTracks().length || !recorder.stream.getVideoTracks().length) throw Error()
-      let queue = Promise.resolve(), pending = 0
-      recorder.ondataavailable = e => {
-        if (++pending > 8) { recorder.stop(); return }
-        queue = queue.then(async () => {
-          const a = new Uint8Array(await e.data.arrayBuffer())
-          let s = ''
-          for (let i=0; i<a.length; i+=16384) s += String.fromCharCode(...a.subarray(i,i+16384))
-          await window.sendLive(btoa(s))
-          pending--
-        })
-      }
-      recorder.start(500)
+    await page.exposeBinding('captureFailed', ({frame}) => {
+      if (frame === page.mainFrame() && new URL(frame.url()).origin === origin) void close()
     })
+    await page.evaluate(startCapture)
 
     let lastTime, lastAudio, progressed = Date.now(), ready = false
     const started = Date.now()

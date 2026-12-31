@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
     process::Command,
     sync::mpsc,
     time::{sleep, timeout},
@@ -68,6 +68,55 @@ fn observe_hls(line: &str, ch: &Channel) {
     }
 }
 
+// Drain stderr independently of PCM. FFmpeg buffers and writes the two
+// pipes independently, so waiting on one while leaving the other full can
+// deadlock the child. Keep timestamps in FIFO order with bounded storage.
+async fn read_timestamps<R, F>(
+    stderr: R,
+    timestamps: mpsc::Sender<i64>,
+    observe: F,
+) -> anyhow::Result<()>
+where
+    R: AsyncRead + Unpin,
+    F: Fn(&str),
+{
+    let mut log = BufReader::new(stderr);
+    let mut line = Vec::with_capacity(512);
+    loop {
+        line.clear();
+        let n = (&mut log).take(16384).read_until(b'\n', &mut line).await?;
+        anyhow::ensure!(n > 0 && n < 16384, "metadata ended or too long");
+        let text = String::from_utf8_lossy(&line);
+        if let Some(pts) = frame_pts(&text) {
+            timestamps
+                .send(pts)
+                .await
+                .map_err(|_| anyhow::anyhow!("PCM reader stopped"))?;
+        } else {
+            observe(&text);
+        }
+    }
+}
+
+async fn read_audio<R: AsyncRead + Unpin>(
+    mut audio: R,
+    frames: mpsc::Sender<Box<[u8; N * 4]>>,
+) -> anyhow::Result<()> {
+    loop {
+        let mut bytes = Box::new([0; N * 4]);
+        timeout(
+            Duration::from_secs(15),
+            audio.read_exact(bytes.as_mut_slice()),
+        )
+        .await
+        .map_err(|_| anyhow::anyhow!("PCM pipe stalled"))??;
+        frames
+            .send(bytes)
+            .await
+            .map_err(|_| anyhow::anyhow!("PCM consumer stopped"))?;
+    }
+}
+
 fn fresh(modified: SystemTime, now: SystemTime) -> bool {
     now.duration_since(modified).unwrap_or_default() < Duration::from_secs(30)
 }
@@ -104,8 +153,7 @@ fn ongoing_hls(playlist: &str) -> bool {
         && !playlist.lines().any(|line| line.trim() == "#EXT-X-ENDLIST")
 }
 
-// The local producer publishes two-second HLS segments in bursts. A full
-// queue can wait for one segment without abandoning the timestamped input.
+// The local producer publishes two-second HLS segments in bursts.
 fn enqueue_timeout(media: &str) -> Duration {
     if input::local_tv(media) {
         Duration::from_secs(2)
@@ -153,30 +201,27 @@ async fn ingest(
         .spawn()?;
     ch.metrics().ffmpeg_pid = child.id();
     tracing::info!(channel=%ch.spec.id, pid=?child.id(), source, "ingest started");
-    let mut audio = child.stdout.take().unwrap();
-    let mut log = BufReader::new(child.stderr.take().unwrap());
-    let mut bytes = [0u8; N * 4];
-    let mut line = Vec::with_capacity(512);
+    let audio = child.stdout.take().unwrap();
+    let stderr = child.stderr.take().unwrap();
+    // The rolling HLS input can deliver several segments at startup.
+    // Drain both OS pipes even while the recognizer queue is busy.
+    let (pts_tx, mut pts_rx) = mpsc::channel(256);
+    let (audio_tx, mut audio_rx) = mpsc::channel(256);
+    let metadata = read_timestamps(stderr, pts_tx, |line| observe_hls(line, ch));
+    let pcm = read_audio(audio, audio_tx);
     let connecting = Instant::now();
     let mut first = true;
     let mut progress = Instant::now();
     let pump = async {
         loop {
-            let read = async {
-                let pts = loop {
-                    line.clear();
-                    let n = (&mut log).take(16384).read_until(b'\n', &mut line).await?;
-                    anyhow::ensure!(n > 0 && n < 16384, "metadata ended or too long");
-                    let text = String::from_utf8_lossy(&line);
-                    if let Some(pts) = frame_pts(&text) {
-                        break pts;
-                    }
-                    observe_hls(&text, ch);
-                };
-                audio.read_exact(&mut bytes).await?;
-                Ok::<i64, anyhow::Error>(pts)
-            };
-            let pts = timeout(Duration::from_secs(15), read).await??;
+            let bytes = audio_rx
+                .recv()
+                .await
+                .ok_or_else(|| anyhow::anyhow!("PCM reader stopped"))?;
+            let pts = timeout(Duration::from_secs(15), pts_rx.recv())
+                .await
+                .map_err(|_| anyhow::anyhow!("timestamp pipe stalled"))?
+                .ok_or_else(|| anyhow::anyhow!("metadata reader stopped"))?;
             {
                 let mut stats = ch.metrics();
                 if stats.last_input_pts != Some(pts) {
@@ -206,7 +251,10 @@ async fn ingest(
             };
             timeout(enqueue_timeout(media), tx.send(frame))
                 .await
-                .inspect_err(|_| ch.metrics().enqueue_timeouts += 1)?
+                .map_err(|_| {
+                    ch.metrics().enqueue_timeouts += 1;
+                    anyhow::anyhow!("PCM queue backpressure timed out")
+                })?
                 .map_err(|_| anyhow::anyhow!("worker stopped"))?;
             let mut stats = ch.metrics();
             stats.queue_depth = tx.max_capacity() - tx.capacity();
@@ -215,7 +263,13 @@ async fn ingest(
         #[allow(unreachable_code)]
         Ok::<(), anyhow::Error>(())
     };
-    let result = tokio::select! {r=pump=>r,_=stop.cancelled()=>Ok(()),_=tx.closed()=>Err(anyhow::anyhow!("worker offline"))};
+    let result = tokio::select! {
+        r=pump=>r,
+        r=metadata=>r,
+        r=pcm=>r,
+        _=stop.cancelled()=>Ok(()),
+        _=tx.closed()=>Err(anyhow::anyhow!("worker offline"))
+    };
     let _ = child.kill().await;
     let _ = child.wait().await;
     ch.metrics().ffmpeg_pid = None;
@@ -436,6 +490,50 @@ async fn retry(ch: &Channel, failures: &mut u32, stop: &CancellationToken, compo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn pcm_and_metadata_are_drained_independently() {
+        use tokio::io::{AsyncWriteExt, duplex};
+        let (mut pcm_writer, pcm_reader) = duplex(32);
+        let (mut log_writer, log_reader) = duplex(32);
+        let (pts_tx, mut pts_rx) = mpsc::channel(128);
+        let (audio_tx, mut audio_rx) = mpsc::channel(2);
+        let writer = async move {
+            for frame in 0..3 {
+                // A small pipe forces the producer to finish writing PCM
+                // before it can emit the corresponding metadata.
+                pcm_writer
+                    .write_all(&vec![frame as u8; N * 4])
+                    .await
+                    .unwrap();
+                log_writer
+                    .write_all(
+                        format!("[Parsed_ashowinfo_0] pts:{} nb_samples:1600\n", frame * N)
+                            .as_bytes(),
+                    )
+                    .await
+                    .unwrap();
+            }
+        };
+        let metadata = async move {
+            let _ = read_timestamps(log_reader, pts_tx, |_| {}).await;
+        };
+        let audio = async move {
+            let _ = read_audio(pcm_reader, audio_tx).await;
+        };
+        let reader = async {
+            for frame in 0..3 {
+                let bytes = audio_rx.recv().await.unwrap();
+                let pts = pts_rx.recv().await.unwrap();
+                assert_eq!(pts, (frame * N) as i64);
+                assert!(bytes.iter().all(|&b| b == frame as u8));
+            }
+        };
+        timeout(Duration::from_secs(3), async {
+            tokio::join!(writer, metadata, audio, reader);
+        })
+        .await
+        .expect("independent pipe drains must not deadlock");
+    }
     #[test]
     fn repeated_ingest_failures_cool_down_before_retrying() {
         let mut failures = 0;
