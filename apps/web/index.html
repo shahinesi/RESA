@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101114">
+  <meta name="theme-color" content="#111c20">
   <meta name="description" content="تماشای تلویزیون با زیرنویس زندهٔ فارسی و متن قابل تنظیم در رسا">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/mark.svg">
@@ -16,70 +16,42 @@
 <a class="skip" href="#content">رفتن به محتوا</a>
 <header class="site-header">
   <div class="wrap masthead">
-    <a class="brand" href="#home" aria-label="خانهٔ رسا"><img src="/mark.svg" width="36" height="36" alt="">رسا</a>
+    <a class="brand" href="#home" aria-label="خانهٔ رسا"><img src="/mark.svg" width="32" height="32" alt="">رسا</a>
     <nav aria-label="ناوبری اصلی">
       <a href="#home" data-icon="home" aria-current="page">خانه</a>
       <a href="#directory" data-icon="tv">شبکه‌ها</a>
       <a href="#favorites" data-icon="heart">علاقه‌مندی‌ها</a>
       <button id="mobileOptions" aria-haspopup="dialog" data-icon="settings">تنظیمات</button>
     </nav>
+    <section id="sideRecent" hidden aria-labelledby="sideRecentTitle"><h2 id="sideRecentTitle" data-icon="clock">اخیراً تماشا کردید</h2><div id="sideRecents"></div></section>
     <div class="row tools">
       <button id="find" aria-label="جست‌وجوی شبکه" data-icon="search" class="icon-button"></button>
-      <button id="options" class="secondary" data-icon="cc" aria-haspopup="dialog">تنظیمات زیرنویس</button>
+      <button id="options" class="icon-button" data-icon="cc" aria-label="تنظیمات زیرنویس" aria-haspopup="dialog"></button>
+      <button id="help" class="icon-button" data-icon="help" aria-label="راهنمای رسا" aria-haspopup="dialog"><span class="help-label">راهنما و میان‌برها</span></button>
+      <button id="install" class="icon-button" data-icon="download" aria-label="نصب رسا" hidden></button>
     </div>
   </div>
 </header>
-<div id="offline" class="wrap" role="status" hidden>اتصال به رسا قطع است. پخش زنده به اینترنت نیاز دارد.</div>
+<div id="offline" class="wrap" role="status" hidden>اتصال اینترنت قطع شده است. در حال تلاش برای اتصال دوباره…</div>
 <main id="content" class="wrap" tabindex="-1">
-  <section id="home" aria-labelledby="title">
-    <div class="scene">
-      <picture>
-        <source media="(max-width: 700px)" srcset="/milad-small.webp">
-        <img class="backdrop" fetchpriority="high" src="/milad.webp" width="1440" height="828" alt="غروب خورشید پشت برج میلاد در تهران">
-      </picture>
-      <div class="intro">
-        <h1 id="title">زیرنویس زنده فارسی <span>برای همه</span></h1>
-        <p>گفت‌وگوهای تلویزیون را هم‌زمان با تصویر بخوانید.</p>
-        <div class="row actions">
-          <a id="feature" class="primary" href="#directory" data-icon="tv">انتخاب شبکه</a>
-          <button id="customize" class="secondary" aria-haspopup="dialog" data-icon="settings">تنظیم زیرنویس</button>
-        </div>
-        <div id="featuredNote" hidden></div>
-      </div>
-      <div class="scene-caption"><small>نمونهٔ زیرنویس</small><span>خورشید پشت برج میلاد غروب می‌کند.</span></div>
-    </div>
-    <section class="shelf" aria-labelledby="pickTitle">
-      <div class="row bar"><h2 id="pickTitle">شبکه‌های منتخب</h2><a class="more" href="#directory" data-icon="left">همهٔ شبکه‌ها</a></div>
-      <div id="picks" class="rail channel-rail" aria-label="شبکه‌های منتخب"><div class="skeleton" aria-hidden="true"></div></div>
-    </section>
-    <section id="recent" class="shelf" hidden><h2>اخیراً تماشا کردید</h2><div class="rail channel-rail" id="recents" aria-label="تماشای اخیر"></div></section>
-    <section id="topics" class="shelf" aria-labelledby="topicTitle" hidden>
-      <div class="row bar"><h2 id="topicTitle">مرور بر اساس دسته</h2>
-        <div class="row rail-tools">
-          <button class="icon-button" id="prev" data-icon="right" aria-label="دسته‌های قبلی"></button>
-          <button class="icon-button" id="next" data-icon="left" aria-label="دسته‌های بعدی"></button>
-        </div>
-      </div>
-      <div id="genres" class="rail" aria-label="مرور دسته‌ها"></div>
-    </section>
-  </section>
-
+  <div id="home" hidden></div>
   <section id="player" aria-labelledby="name" tabindex="-1" hidden>
     <div class="row watch-heading">
       <a href="#directory" class="icon-button" aria-label="بازگشت به شبکه‌ها" data-icon="back"></a>
       <span id="watchMark" aria-hidden="true"></span>
       <h1 id="name" tabindex="-1">پخش تلویزیون</h1>
-      <a id="source" class="more" hidden rel="noopener noreferrer" target="_blank" data-icon="external">سایت شبکه</a>
+      <a id="source" class="icon-button" aria-label="سایت رسمی شبکه" hidden rel="noopener noreferrer" target="_blank" data-icon="external"></a>
     </div>
     <div id="stage">
       <video hidden width="1280" height="720" playsinline aria-label="تصویر شبکه" disablepictureinpicture></video>
       <div id="idle" role="status"><span id="idleMark" hidden></span><strong id="headline"></strong><p id="reason"></p><button id="retry" class="primary" hidden>تلاش دوباره</button></div>
       <div id="caption" aria-hidden="true"><span></span></div>
+      <span id="kind" class="stage-label"></span>
       <div id="controls" role="group" aria-label="کنترل پخش">
         <button id="play" class="icon-button" aria-keyshortcuts="k Space" aria-label="پخش" data-icon="play"></button>
         <button id="sound" class="icon-button" aria-keyshortcuts="m" aria-label="قطع صدا" data-icon="sound"></button>
         <label for="volume" class="volume-label">بلندی صدا</label><input type="range" min="0" max="1" step=".05" value="1" id="volume" dir="rtl">
-        <span id="kind"></span>
+        <span class="control-spacer"></span>
         <button id="cc" class="icon-button" aria-pressed="true" aria-label="زیرنویس" aria-keyshortcuts="c" data-icon="cc"></button>
         <button id="prefs" class="icon-button" aria-haspopup="dialog" aria-label="تنظیمات زیرنویس" data-icon="settings"></button>
         <button id="expand" class="icon-button" disabled aria-keyshortcuts="f" aria-label="تمام‌صفحه" data-icon="expand"></button>
@@ -88,37 +60,43 @@
     </div>
     <div class="row under">
       <button class="secondary" id="switch" data-icon="tv">تعویض شبکه</button>
-      <button class="secondary" aria-controls="transcript" aria-expanded="true" id="toggle" data-icon="history">متن برنامه</button>
+      <button class="secondary" aria-controls="transcript" aria-expanded="false" id="toggle" data-icon="history">متن برنامه</button>
+      <button class="icon-button" id="shortcuts" aria-label="راهنمای کنترل‌ها" data-icon="help"></button>
       <span role="status" id="state"></span>
     </div>
-    <div id="switches" class="rail channel-rail" aria-label="شبکه‌های قابل پخش" hidden></div>
+    <aside id="watchChannels" aria-labelledby="watchChannelsTitle" hidden>
+      <div class="panel-heading"><h2 id="watchChannelsTitle">شبکه‌ها</h2><button id="closeSwitch" class="icon-button" aria-label="بستن فهرست شبکه‌ها" data-icon="close"></button></div>
+      <label class="picker-search" data-icon="search"><input id="switchSearch" type="search" placeholder="جست‌وجوی شبکه" aria-label="جست‌وجوی شبکه" autocomplete="off"></label>
+      <div id="switches" aria-label="شبکه‌های قابل پخش"></div>
+      <p id="switchEmpty" hidden>شبکه‌ای پیدا نشد.</p>
+    </aside>
     <section id="transcript" aria-label="متن برنامه">
       <p class="history-empty">متن نهایی برنامه پس از دریافت اینجا می‌آید.</p>
       <div id="history" role="log" aria-live="polite" aria-label="متن نهایی برنامه" tabindex="0"></div>
     </section>
     <small id="credit" hidden>اثر ویدئویی Wikitongues و Tushar Rakheja با مجوز <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></small>
-    <details id="shortcuts"><summary>کلیدهای میان‌بر</summary><span>پخش یا مکث <kbd>K</kbd>، صدا <kbd>M</kbd>، زیرنویس <kbd>C</kbd>، تمام‌صفحه <kbd>F</kbd></span></details>
+
   </section>
 
   <section id="directory" aria-labelledby="stations" hidden>
     <div class="directory-heading">
-      <div class="row"><h1 id="stations" tabindex="-1">شبکه‌ها</h1><span role="status" id="count"></span></div>
-      <label class="search" data-icon="search"><span>جست‌وجوی شبکه</span><input id="search" type="search" placeholder="نام یا شناسهٔ شبکه" autocomplete="off"></label>
+      <div class="row"><h1 id="stations" tabindex="-1">تماشای زنده</h1><span role="status" id="count"></span></div>
+      <label class="search" data-icon="search"><span>جست‌وجوی شبکه</span><input id="search" type="search" placeholder="جست‌وجوی شبکه" autocomplete="off"></label>
     </div>
+    <section id="featured" aria-label="پیشنهاد برای تماشا" hidden><div id="features"></div></section>
+    <section id="recent" class="recent" hidden aria-labelledby="recentTitle"><h2 id="recentTitle">ادامه تماشا</h2><div class="rail recent-rail" id="recents" aria-label="شبکه‌های اخیر"></div></section>
     <div id="category" class="rail" role="group" aria-label="دسته‌بندی شبکه‌ها"></div>
     <div class="directory-options"><label id="onlyAvailable" hidden><input type="checkbox" id="available"> پخش در رسا</label></div>
+    <div class="catalog-heading" id="catalogHeading"><h2>شبکه‌ها</h2><a href="#directory" id="allStations">همه شبکه‌ها <span data-icon="left"></span></a></div>
     <div id="channels"></div>
-    <div id="empty" hidden><p></p><button class="secondary" id="reset">نمایش همهٔ شبکه‌ها</button></div>
+    <div id="empty" hidden><span class="empty-art" data-icon="heart" aria-hidden="true"></span><h2 id="emptyTitle"></h2><p></p><button class="secondary" id="reset">نمایش شبکه‌ها</button></div>
   </section>
   <p id="loading" role="status">در حال دریافت فهرست شبکه‌ها…</p>
   <div id="failure" hidden><span role="alert">فهرست شبکه‌ها دریافت نشد.</span> <button class="secondary" id="reload" hidden>تلاش دوباره</button></div>
 </main>
-<footer class="wrap row">
-  <a class="brand footer-brand" href="#home" aria-label="خانهٔ رسا"><img src="/mark.svg" width="32" height="32" alt="">رسا</a>
-  <button id="install" class="secondary" data-icon="download" hidden>نصب رسا</button>
-</footer>
+<footer hidden></footer>
 <div id="toast" role="status"></div>
-<dialog aria-labelledby="settings">
+<dialog id="settingsDialog" aria-labelledby="settings">
   <form method="dialog">
     <div class="row sheet-head"><h2 id="settings">تنظیم زیرنویس</h2><button class="icon-button" aria-label="بستن" data-icon="close"></button></div>
     <div id="preview"><span>این یک نمونه از زیرنویس فارسی است.</span></div>
@@ -137,5 +115,16 @@
     <div class="sheet-foot"><button class="primary done">انجام شد</button></div>
   </form>
 </dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="help-content">
+    <div class="panel-heading"><span class="help-mode" id="helpMode"></span><button id="closeHelp" class="icon-button" data-icon="close" aria-label="بستن راهنما"></button></div>
+    <div class="help-art" id="helpArt" aria-hidden="true"></div>
+    <h2 id="helpTitle"></h2>
+    <p id="helpDescription"></p>
+    <div id="helpKeys"></div>
+    <div class="help-footer"><button id="skipHelp" class="more">رد کردن</button><div class="help-progress" id="helpProgress" aria-label="مراحل راهنما"></div><button id="nextHelp" class="primary">بعدی</button></div>
+  </div>
+</dialog>
 </body>
 </html>
+

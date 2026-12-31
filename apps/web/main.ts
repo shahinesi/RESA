@@ -1,5 +1,7 @@
 import {icon} from './visuals'
+import {featured} from './discover'
 import {remote} from './remote'
+import {setupGuide} from './guide'
 import {captionLanguage,genres,playable,selectable,healthLabels,label,localLive,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
 import {officialLink,station,stationMark} from './station'
 import {CaptionQueue, type Cue} from './continuity'
@@ -13,7 +15,7 @@ const log = el('history')
 const transcript = el('transcript')
 const statusText = el('state')
 const persian = new Intl.NumberFormat('fa-IR')
-const settings = document.querySelector('dialog')!
+const settings = el<HTMLDialogElement>('settingsDialog')
 for(const node of document.querySelectorAll<HTMLElement>('[data-icon]')){
   node.insertAdjacentHTML('afterbegin',icon(node.dataset.icon as Parameters<typeof icon>[0]))
   if(node.ariaLabel) node.title=node.ariaLabel
@@ -30,7 +32,7 @@ function showTranscript(show: boolean) {
   log.tabIndex = show ? 0 : -1
   el('toggle').setAttribute('aria-expanded', String(show))
 }
-showTranscript(storage.read('history') !== 'false')
+showTranscript(storage.read('history') === 'true')
 function buttons() {
   el('cc').setAttribute('aria-pressed',String(captions))
 }
@@ -41,7 +43,7 @@ el('toggle').onclick = () => {
   showTranscript(show)
   storage.write('history',String(show))
 }
-el('customize').onclick=el('mobileOptions').onclick=el('options').onclick=el('prefs').onclick = () => {
+el('mobileOptions').onclick=el('options').onclick=el('prefs').onclick = () => {
   if(document.fullscreenElement === stage || stage.classList.contains('theater')) stage.append(settings)
   settings.showModal()
 }
@@ -99,21 +101,11 @@ function notify(text:string){
   clearTimeout(toastTimer)
   toastTimer=window.setTimeout(()=>el('toast').textContent='',2400)
 }
-function feature(){
-  const link=el<HTMLAnchorElement>('feature')
-  const top=entries.find(playable)
-  link.href=top?'#watch/'+top.channel.id:'#directory'
-  link.innerHTML=top?icon('play')+(recordingSource(top.channel)?'تماشای نمونه':'تماشای زنده'):icon('tv')+'انتخاب شبکه'
-  el('featuredNote').hidden=!top
-  el('featuredNote').textContent=top?top.channel.name:''
-}
-const topicIcons = ['tv','film','ball','peaks','radio','star','book','wave','grid','globe'] as const
 function filters(){
   const group=el('category')
   const categories=new Set(entries.map(e=>e.channel.category))
   const names=[...new Set(['',...genres.filter(name=>categories.has(name)),...categories])]
   group.replaceChildren()
-  el('genres').replaceChildren()
   for(const name of names){
     const btn=document.createElement('button')
     btn.textContent=name||'همه'
@@ -124,30 +116,7 @@ function filters(){
       directory()
     }
     group.append(btn)
-    const index=genres.indexOf(name)
-    if(index<0) continue
-    const tile=document.createElement('a')
-    tile.href='#directory/'+index
-    tile.className='genre'
-    tile.innerHTML=icon(topicIcons[index])
-    const text=document.createElement('strong')
-    text.textContent=name
-    tile.append(text)
-    el('genres').append(tile)
   }
-  el('topics').hidden=!el('genres').childElementCount
-  arrows()
-}
-const rail=el('genres')
-function arrows(){
-  const pos=Math.abs(rail.scrollLeft)
-  input('prev').disabled=pos<2
-  input('next').disabled=pos+rail.clientWidth>=rail.scrollWidth-2
-}
-rail.onscroll=arrows
-if('ResizeObserver' in window) new ResizeObserver(arrows).observe(rail)
-for(const [id,direction] of [['prev',1],['next',-1]] as const){
-  el(id).onclick=()=>rail.scrollBy({left:rail.clientWidth*direction*.8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
 function card(e:Entry, eager=false) {
   const c=e.channel
@@ -169,35 +138,52 @@ function card(e:Entry, eager=false) {
     }
   },eager)
 }
-const homeStations = ['tv1','tv2','tv3','news','sport','pooya']
+const homeStations = ['tv1','tv2','tv3','tv4','news','sport','nasim','namayesh','pooya']
+function ordered(list:Entry[]){
+  return [...list].sort((a,b)=>{
+    const priority=(e:Entry)=>{const i=homeStations.indexOf(e.channel.id);return i<0?100+rank(e):i}
+    return priority(a)-priority(b)
+  })
+}
 function directory(){
   const focus=document.activeElement as HTMLElement
   const view=document.body.dataset.view
-  const section=focus.closest('.rail,#channels')
+  const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
+  el('sideRecent').hidden=view==='watch'||!recent.length
+  el('sideRecents').replaceChildren(...recent.slice(0,4).map(e=>card(e,true)))
+  const section=focus.closest('.rail,#channels,#switches,#sideRecents')
   if(view==='watch'){
-    const choices=entries.filter(e=>(playable(e)||localLive(e.channel))&&e.channel.id!==current?.id)
-    el('switches').replaceChildren(...choices.map(e=>card(e)))
-    el('switch').hidden=!choices.length
-    if(!choices.length) switchPanel(false)
-  }else if(view==='home'){
-    feature()
-    const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
-    el('recent').hidden=!recent.length
-    el('recents').replaceChildren(...recent.map(e=>card(e)))
-    const featured=entries.filter(e=>playable(e)&&!recordingSource(e.channel))
-    const choices=homeStations.flatMap(id=>entries.filter(e=>e.channel.id===id))
-    const picks=[...new Set([...featured,...choices,...entries])].slice(0,6)
-    if(entries.length || el('loading').hidden) el('picks').replaceChildren(...picks.map(e=>card(e,true)))
+    const choices=ordered(entries.filter(e=>(selectable(e)||localLive(e.channel))&&match(e,input('switchSearch').value,'')))
+    el('switches').replaceChildren(...choices.map((e,i)=>card(e,i<10)))
+    el('switchEmpty').hidden=choices.length>0
+    el('switch').hidden=!entries.some(e=>selectable(e)||localLive(e.channel))
   }else{
-    const available=entries.some(e=>e.channel.enabled)
-    el('onlyAvailable').hidden=!available
-    if(!available) input('available').checked=false
-    const matches=entries.filter(e=>(!favoritesOnly||favorites.has(e.channel.id))&&
-      (!input('available').checked||playable(e))&&match(e,input('search').value,category))
+    const showRecent=!favoritesOnly&&!category&&!input('search').value
+    const showFeatures=view==='home'&&showRecent
+    const features=el('features')
+    const featureFocus=focus.closest('#features')!==null ? focus.dataset.channel : undefined
+    // Do not reload static artwork or replace the focused link on status polling.
+    const cards=featured(entries)
+    const featureIds=[...cards.children].map(c=>(c as HTMLElement).dataset.channel).join(',')
+    if(features.dataset.ids!==featureIds){
+      features.replaceChildren(cards)
+      features.dataset.ids=featureIds
+      if(featureFocus) features.querySelector<HTMLElement>('[data-channel="'+CSS.escape(featureFocus)+'"]')?.focus({preventScroll:true})
+    }
+    el('featured').hidden=!showFeatures||!features.childElementCount
+    el('catalogHeading').hidden=view!=='home'||!showRecent
+    el('recent').hidden=!showRecent||!recent.length
+    el('recents').replaceChildren(...recent.map(e=>card(e,true)))
+    el('onlyAvailable').hidden=true
+    const matches=ordered(entries.filter(e=>(!favoritesOnly||favorites.has(e.channel.id))&&match(e,input('search').value,category)))
     el('count').textContent=entries.length?persian.format(matches.length)+' شبکه':''
-    el('channels').replaceChildren(...matches.map((e,i)=>card(e,i<8)))
+    el('channels').replaceChildren(...matches.map((e,i)=>card(e,i<12)))
     el('empty').hidden=matches.length>0||!el('loading').hidden||!el('failure').hidden
-    el('empty').querySelector('p')!.textContent=favoritesOnly&&!favorites.size?'با زدن قلب، شبکه‌های دلخواهتان را اینجا نگه دارید.':'شبکه‌ای پیدا نشد.'
+    const noFavorites=favoritesOnly&&!favorites.size
+    el('emptyTitle').textContent=noFavorites?'شبکه‌های دلخواهت اینجا هستند':'شبکه‌ای پیدا نشد'
+    el('empty').querySelector('p')!.textContent=noFavorites?'با نشان قلب، شبکه‌ای را به علاقه‌مندی‌ها اضافه کن.':'نام یا دسته‌بندی دیگری را امتحان کن.'
+    el('category').hidden=noFavorites
+    el('search').closest('label')!.hidden=noFavorites
   }
   if(section&&!focus.isConnected){
     const attr=focus.dataset.favorite?'favorite':'channel'
@@ -207,6 +193,7 @@ function directory(){
 }
 input('search').oninput=directory
 input('available').onchange=directory
+input('switchSearch').oninput=directory
 let searching=false
 el('find').onclick=()=>{
   if(!el('directory').hidden) input('search').focus()
@@ -216,16 +203,18 @@ el('reset').onclick=()=>{
   if(location.hash!=='#directory') location.hash='directory'
   else navigate()
 }
-el('switch').setAttribute('aria-controls','switches')
+el('switch').setAttribute('aria-controls','watchChannels')
 function switchPanel(open:boolean){
-  el('switches').hidden=!open
+  el('watchChannels').hidden=!open
+  el('player').classList.toggle('with-channels',open)
   el('switch').setAttribute('aria-expanded',String(open))
 }
 el('switch').onclick=()=>{
-  if(!el('switches').childElementCount){location.hash='directory';return}
-  switchPanel(el('switches').hidden)
-  if(!el('switches').hidden) el('switches').querySelector('a')?.focus()
+  if(!entries.some(e=>selectable(e)||localLive(e.channel))){location.hash='directory';return}
+  switchPanel(el('watchChannels').hidden)
+  if(!el('watchChannels').hidden) el('switches').querySelector<HTMLElement>('a[aria-current],a')?.focus()
 }
+el('closeSwitch').onclick=()=>{switchPanel(false);el('switch').focus()}
 function message(title:string, detail:string, retry=false) {
   el('idle').hidden=false
   el('headline').textContent=title
@@ -235,7 +224,8 @@ function message(title:string, detail:string, retry=false) {
 }
 function playbackLabel(entry:Entry) {
   const kind=el('kind')
-  kind.textContent=playable(entry)&&recordingSource(entry.channel)?'بازپخش':label(entry)
+  kind.textContent=playable(entry)&&recordingSource(entry.channel)?'بازپخش':playable(entry)?'زنده':label(entry)
+  kind.hidden=!playable(entry)
   kind.classList.toggle('live-label', playable(entry) && !recordingSource(entry.channel))
 }
 function state() {
@@ -247,14 +237,14 @@ function state() {
   const label = !connected ? 'در حال اتصال به زیرنویس…' :
     channelState && ['reconnecting','degraded','offline'].includes(channelState) ? healthLabels[channelState] :
     stage.classList.contains('waiting') && video.readyState<3 ? 'در حال دریافت تصویر…' :
-    waitingForClock(bufferSeconds,offset) ? 'در انتظار زمان‌بندی تصویر برای پخش با تأخیر…' :
+    waitingForClock(bufferSeconds,offset) ? 'در حال آماده‌سازی پخش…' :
     shortPlaylist ? 'زمان پخش در دسترس برای تأخیر انتخابی کافی نیست' :
     !captions ? 'نمایش زیرنویس خاموش است' :
     modelUnavailable ? 'مدل زیرنویس '+language+' در دسترس نیست' :
     localLive(active.channel) && !log.childElementCount ?
       cues.some(c=>canAnnounce(c,offset)) ? 'متن نهایی آماده است · در انتظار زمان نمایش' :
       'در انتظار متن نهایی از گفتار '+language+'…' :
-    'زیرنویس '+language+(offset===undefined ? ' · زمان‌بندی تقریبی' : ' · زمان‌بندی پخش')
+    'زیرنویس '+language
   if(statusText.textContent!==label) statusText.textContent=label
 }
 const announced = new WeakSet<Cue>()
@@ -373,21 +363,22 @@ async function select(c:Channel, attempt=0) {
   directory()
   el('name').textContent=c.name
   el('watchMark').replaceChildren(stationMark(c,true))
-  el('watchMark').hidden=!available
+  el('watchMark').hidden=false
   const idleMark=el('idleMark')
-  idleMark.hidden=available
-  idleMark.replaceChildren(...(available?[]:[stationMark(c,true)]))
+  idleMark.hidden=false
+  idleMark.replaceChildren(stationMark(c,true))
   stage.classList.toggle('unavailable',!available)
   for(const id of ['controls','toggle','transcript','shortcuts']) el(id).hidden=!available
   statusText.textContent=''
   video.setAttribute('aria-label',c.name)
   const ref=el<HTMLAnchorElement>('source')
   el('credit').hidden=c.playback!=='/demo/film/index.m3u8'
-  ref.innerHTML=icon('external')+(recordingSource(c)?'منبع ویدئو':'صفحهٔ رسمی')
+  ref.innerHTML=icon('external')
+  ref.title=recordingSource(c)?'منبع ویدئو':'سایت رسمی شبکه'
   const reference=officialLink(c)
   if(reference) ref.href=reference
   else ref.removeAttribute('href')
-  ref.hidden=!reference
+  ref.hidden=!reference||available
   if (!available || (!c.playback && !localLive(c))) {
     if(stage.classList.contains('theater')) theater(false)
     if(document.fullscreenElement===stage) void document.exitFullscreen()
@@ -523,10 +514,12 @@ video.onpause=()=>{
   paintButton('play','play','پخش')
   stage.classList.remove('waiting')
 }
-el('play').onclick=video.onclick=()=>{
+function togglePlayback(){
   if(video.paused) void video.play().catch(()=>{statusText.textContent='پخش ممکن نشد. دوباره تلاش کنید.'})
   else video.pause()
 }
+el('play').onclick=togglePlayback
+video.onclick=()=>{if(document.body.dataset.device==='mobile')wake();else togglePlayback()}
 el('sound').onclick=()=>{video.muted=!video.muted}
 input('volume').oninput=()=>{video.volume=Number(input('volume').value);video.muted=false}
 video.onvolumechange=()=>{
@@ -535,7 +528,7 @@ video.onvolumechange=()=>{
   input('volume').value=String(video.muted?0:video.volume)
 }
 document.addEventListener('keydown',e=>{
-  if(el('player').hidden||el('controls').hidden||settings.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat||
+  if(el('player').hidden||el('controls').hidden||(settings.open||el<HTMLDialogElement>('helpDialog').open)||e.altKey||e.ctrlKey||e.metaKey||e.repeat||
      (e.target as Element).closest('input,select,textarea,[contenteditable]')) return
   if(e.code==='Space'&&(e.target as Element).closest('a,button,summary')) return
   const id:Record<string,string>={Space:'play',KeyK:'play',KeyM:'sound',KeyC:'cc',KeyF:el('exit').hidden?'expand':'exit'}
@@ -564,7 +557,7 @@ settings.onclose=()=>{
 document.addEventListener('keydown',()=>{if(current)wake()})
 remote(()=>{
   if(stage.classList.contains('theater')) void full()
-  else if(!el('switches').hidden){ switchPanel(false); el('switch').focus() }
+  else if(!el('watchChannels').hidden){ switchPanel(false); el('switch').focus() }
   else if(current) location.hash='directory'
   else if(location.hash!=='#home') location.hash='home'
 })
@@ -576,15 +569,17 @@ function navigate(){
   document.body.dataset.view=next?'watch':browse?'directory':'home'
   el('player').hidden=!next
   el('home').hidden=!!next||browse
-  el('directory').hidden=!browse
+  el('directory').hidden=!!next
   switchPanel(false)
   if(!next&&hash.startsWith('#watch/')&&entries.length) notify('پخش این شبکه در دسترس نیست')
-  const active=favoritesOnly?'#favorites':browse||next?'#directory':'#home'
+  const active=favoritesOnly?'#favorites':next||browse?'#directory':'#home'
   for(const a of document.querySelectorAll<HTMLAnchorElement>('nav a')){
     if(a.hash===active) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
   if(next){
+    input('switchSearch').value=''
+    switchPanel(true)
     if(current!==next.channel) void select(next.channel)
     el('name').focus({preventScroll:true})
   }else{
@@ -607,7 +602,7 @@ function navigate(){
     input('search').value=''
     input('available').checked=false
     category=hash.startsWith('#directory/')?genres[Number(hash.split('/')[1])]??'':''
-    el('stations').textContent=favoritesOnly?'علاقه‌مندی‌ها':'شبکه‌ها'
+    el('stations').textContent=favoritesOnly?'علاقه‌مندی‌ها':browse?'همه شبکه‌ها':'تماشای زنده'
     filters()
     directory()
     if(browse){
@@ -619,6 +614,7 @@ function navigate(){
   window.scrollTo(0,0)
 }
 let retryLoad=0
+let showFirstGuide:undefined|(()=>void)
 async function load(){
   el('reload').hidden=true
   el('loading').hidden=entries.length>0
@@ -630,6 +626,7 @@ async function load(){
     entries.sort((a,b)=>rank(a)-rank(b)||a.channel.id.localeCompare(b.channel.id,'en',{numeric:true}))
     el('failure').hidden=el('offline').hidden=el('loading').hidden=true
     navigate()
+    if(showFirstGuide){showFirstGuide();showFirstGuide=undefined}
   }catch{
     el('loading').hidden=true
     el('failure').hidden=el('reload').hidden=el('offline').hidden=false
@@ -747,8 +744,10 @@ const recording=document.getElementById('resa-recording')
 if (recording && location.protocol==='file:') { el('loading').hidden=true; replay(recording) }
 else {
   setupShell()
+  showFirstGuide=setupGuide()
   if(location.hash) navigate()
   window.onhashchange=navigate
   void load()
   window.setInterval(()=>void refreshHealth(),5000)
 }
+

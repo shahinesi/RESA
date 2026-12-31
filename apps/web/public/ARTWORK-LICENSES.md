@@ -83,3 +83,7 @@
 - [شبکه سحر افغانستان](https://sepehrtv.ir/live/saharafghan) · [نشان](https://lb-cdn.sepehrtv.ir/img/channel/saharAFGHANISTAN.png)
 
 در بخش «استانی» [فهرست پخش سپهر](https://sepehrtv.ir/live)، نام آذربایجان غربی با شناسهٔ تلویزیونی ۱۵۶۷۳ و [این نشان](https://lb-cdn.sepehrtv.ir/img/channel/azarbayjan.png) همراه است. نشانی فهرست با رادیوی استان مشترک است. [صفحهٔ پخش](https://sepehrtv.ir/live/radioazarbayjangharbi) عنوان تلویزیونی و تصویر همین شبکه را نشان داد.
+
+### Discover artwork
+
+The three images in `discover/` are original AI-generated editorial illustrations created for RESA (cinema, sport and nature). They are decorative category imagery, not footage, program posters, or thumbnails of the live channels.
