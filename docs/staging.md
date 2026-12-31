@@ -29,4 +29,4 @@ Retain the previous image tag, model revision and environment file before updati
 
 ## Validation boundary
 
-Compose configuration was checked on the development Mac. A Linux container build and playback test remain required on a host with a running Docker Engine. See [the hardening report](production-hardening.md) for the observed blocker and native test results.
+Compose configuration was checked on the development Mac. The [Linux CI run](https://github.com/shahinesi/RESA/actions/runs/52907606771) built the image and launched Chromium on a blank page. Live playback with provisioned models and the deployment network remains unverified. See [the hardening report](production-hardening.md) for the ingest blocker and native test results.
