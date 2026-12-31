@@ -1,4 +1,7 @@
 const paths = {
+  help:'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20M9.1 9a3 3 0 0 1 5.8 1c0 1.8-2.9 2.5-2.9 4m0 3h.01',
+  remote:'M8 2h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM12 5v4M10 7h4M9 14h.01M15 14h.01M9 18h6',
+  phone:'M8 2h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM10 18h4',
   home:'M3 10 12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z',
   heart:'M12 21 3 12C-2 5 7 0 12 6C17 0 26 5 21 12Z',
   arrow:'M20 12H4M11 5l-7 7 7 7',
@@ -34,3 +37,4 @@ const paths = {
 export function icon(name:keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play','pause'].includes(name)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
 }
+

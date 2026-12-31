@@ -1,4 +1,4 @@
-import { label, playable, localLive, recordingSource, type Channel, type Entry } from './catalog'
+import { label, playable, selectable, localLive, recordingSource, type Channel, type Entry } from './catalog'
 import { icon } from './visuals'
 
 const logoFiles = {
@@ -132,12 +132,14 @@ export function station(entry: Entry, favorite: boolean, active: boolean, toggle
   title.dir = 'auto'
   title.textContent = channel.name
   const detail = document.createElement('small')
-  detail.textContent = channel.enabled ? label(entry) : channel.category
+  detail.textContent = live ? (recordingSource(channel)?'بازپخش':'زنده') : selectable(entry) ? '' : label(entry)
+  detail.hidden=!detail.textContent
   detail.classList.toggle('live-label', live && !recordingSource(channel))
   name.append(title, detail)
   const action = document.createElement('span')
   action.className = 'action'
-  action.innerHTML = live || localLive(channel) ? icon('play') + 'تماشا' : icon('left') + 'جزئیات'
+  action.innerHTML = (selectable(entry)||localLive(channel)) ? icon('play') : icon('left')
+  action.setAttribute('aria-hidden','true')
   link.append(stationMark(channel, eager), name, action)
   const heart = document.createElement('button')
   heart.className = 'icon-button fav'
@@ -149,3 +151,4 @@ export function station(entry: Entry, favorite: boolean, active: boolean, toggle
   item.append(link, heart)
   return item
 }
+

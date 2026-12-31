@@ -37,7 +37,7 @@ export function remote(back:()=>void){
       if(node===active||node.matches('.skip')||!node.getClientRects().length) continue
       if(active===document.body||active.tabIndex<0){
         target=scope.querySelector<HTMLElement>('#player:not([hidden]) #controls:not([hidden]) #play:enabled')
-          ?? scope.querySelector<HTMLElement>('#player:not([hidden]) .watch-heading a,#home:not([hidden]) #feature')
+          ?? scope.querySelector<HTMLElement>('#player:not([hidden]) .watch-heading a,#directory:not([hidden]) #channels .station')
           ?? node
         break
       }
@@ -54,3 +54,4 @@ export function remote(back:()=>void){
     }
   })
 }
+
