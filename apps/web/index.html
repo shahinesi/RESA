@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101114">
+  <meta name="theme-color" content="#111c20">
   <meta name="description" content="تماشای تلویزیون با زیرنویس زندهٔ فارسی و متن قابل تنظیم در رسا">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/mark.svg">
@@ -18,14 +18,16 @@
   <div class="wrap masthead">
     <a class="brand" href="#home" aria-label="خانهٔ رسا"><img src="/mark.svg" width="32" height="32" alt="">رسا</a>
     <nav aria-label="ناوبری اصلی">
-      <a href="#directory" data-icon="tv" aria-current="page">شبکه‌ها</a>
+      <a href="#home" data-icon="home" aria-current="page">خانه</a>
+      <a href="#directory" data-icon="tv">شبکه‌ها</a>
       <a href="#favorites" data-icon="heart">علاقه‌مندی‌ها</a>
       <button id="mobileOptions" aria-haspopup="dialog" data-icon="settings">تنظیمات</button>
     </nav>
+    <section id="sideRecent" hidden aria-labelledby="sideRecentTitle"><h2 id="sideRecentTitle" data-icon="clock">اخیراً تماشا کردید</h2><div id="sideRecents"></div></section>
     <div class="row tools">
       <button id="find" aria-label="جست‌وجوی شبکه" data-icon="search" class="icon-button"></button>
       <button id="options" class="icon-button" data-icon="cc" aria-label="تنظیمات زیرنویس" aria-haspopup="dialog"></button>
-      <button id="help" class="icon-button" data-icon="help" aria-label="راهنمای رسا" aria-haspopup="dialog"></button>
+      <button id="help" class="icon-button" data-icon="help" aria-label="راهنمای رسا" aria-haspopup="dialog"><span class="help-label">راهنما و میان‌برها</span></button>
       <button id="install" class="icon-button" data-icon="download" aria-label="نصب رسا" hidden></button>
     </div>
   </div>
@@ -78,12 +80,14 @@
 
   <section id="directory" aria-labelledby="stations" hidden>
     <div class="directory-heading">
-      <div class="row"><h1 id="stations" tabindex="-1">پخش زنده</h1><span role="status" id="count"></span></div>
+      <div class="row"><h1 id="stations" tabindex="-1">تماشای زنده</h1><span role="status" id="count"></span></div>
       <label class="search" data-icon="search"><span>جست‌وجوی شبکه</span><input id="search" type="search" placeholder="جست‌وجوی شبکه" autocomplete="off"></label>
     </div>
+    <section id="featured" aria-label="پیشنهاد برای تماشا" hidden><div id="features"></div></section>
     <section id="recent" class="recent" hidden aria-labelledby="recentTitle"><h2 id="recentTitle">ادامه تماشا</h2><div class="rail recent-rail" id="recents" aria-label="شبکه‌های اخیر"></div></section>
     <div id="category" class="rail" role="group" aria-label="دسته‌بندی شبکه‌ها"></div>
     <div class="directory-options"><label id="onlyAvailable" hidden><input type="checkbox" id="available"> پخش در رسا</label></div>
+    <div class="catalog-heading" id="catalogHeading"><h2>شبکه‌ها</h2><a href="#directory" id="allStations">همه شبکه‌ها <span data-icon="left"></span></a></div>
     <div id="channels"></div>
     <div id="empty" hidden><span class="empty-art" data-icon="heart" aria-hidden="true"></span><h2 id="emptyTitle"></h2><p></p><button class="secondary" id="reset">نمایش شبکه‌ها</button></div>
   </section>

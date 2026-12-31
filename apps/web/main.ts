@@ -1,4 +1,5 @@
 import {icon} from './visuals'
+import {featured} from './discover'
 import {remote} from './remote'
 import {setupGuide} from './guide'
 import {captionLanguage,genres,playable,selectable,healthLabels,label,localLive,match,rank,recordingSource,saved,type Channel,type Entry} from './catalog'
@@ -147,7 +148,10 @@ function ordered(list:Entry[]){
 function directory(){
   const focus=document.activeElement as HTMLElement
   const view=document.body.dataset.view
-  const section=focus.closest('.rail,#channels,#switches')
+  const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
+  el('sideRecent').hidden=view==='watch'||!recent.length
+  el('sideRecents').replaceChildren(...recent.slice(0,4).map(e=>card(e,true)))
+  const section=focus.closest('.rail,#channels,#switches,#sideRecents')
   if(view==='watch'){
     const choices=ordered(entries.filter(e=>(selectable(e)||localLive(e.channel))&&match(e,input('switchSearch').value,'')))
     el('switches').replaceChildren(...choices.map((e,i)=>card(e,i<10)))
@@ -155,7 +159,19 @@ function directory(){
     el('switch').hidden=!entries.some(e=>selectable(e)||localLive(e.channel))
   }else{
     const showRecent=!favoritesOnly&&!category&&!input('search').value
-    const recent=recents.flatMap(id=>entries.filter(e=>e.channel.id===id))
+    const showFeatures=view==='home'&&showRecent
+    const features=el('features')
+    const featureFocus=focus.closest('#features')!==null ? focus.dataset.channel : undefined
+    // Do not reload static artwork or replace the focused link on status polling.
+    const cards=featured(entries)
+    const featureIds=[...cards.children].map(c=>(c as HTMLElement).dataset.channel).join(',')
+    if(features.dataset.ids!==featureIds){
+      features.replaceChildren(cards)
+      features.dataset.ids=featureIds
+      if(featureFocus) features.querySelector<HTMLElement>('[data-channel="'+CSS.escape(featureFocus)+'"]')?.focus({preventScroll:true})
+    }
+    el('featured').hidden=!showFeatures||!features.childElementCount
+    el('catalogHeading').hidden=view!=='home'||!showRecent
     el('recent').hidden=!showRecent||!recent.length
     el('recents').replaceChildren(...recent.map(e=>card(e,true)))
     el('onlyAvailable').hidden=true
@@ -556,7 +572,7 @@ function navigate(){
   el('directory').hidden=!!next
   switchPanel(false)
   if(!next&&hash.startsWith('#watch/')&&entries.length) notify('پخش این شبکه در دسترس نیست')
-  const active=favoritesOnly?'#favorites':'#directory'
+  const active=favoritesOnly?'#favorites':next||browse?'#directory':'#home'
   for(const a of document.querySelectorAll<HTMLAnchorElement>('nav a')){
     if(a.hash===active) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
@@ -586,7 +602,7 @@ function navigate(){
     input('search').value=''
     input('available').checked=false
     category=hash.startsWith('#directory/')?genres[Number(hash.split('/')[1])]??'':''
-    el('stations').textContent=favoritesOnly?'علاقه‌مندی‌ها':'پخش زنده'
+    el('stations').textContent=favoritesOnly?'علاقه‌مندی‌ها':browse?'همه شبکه‌ها':'تماشای زنده'
     filters()
     directory()
     if(browse){
