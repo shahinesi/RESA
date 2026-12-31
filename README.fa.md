@@ -85,3 +85,7 @@ cd RESA
 [مجوز کد رسا](LICENSE)　·　[مجوز ابزارها و مدل‌ها](docs/dependencies.md)　·　[امنیت](SECURITY.md)　·　[بررسی دسترس‌پذیری](docs/validation.md)
 
 </div>
+
+## آماده‌سازی برای سرور
+
+[گزارش ممیزی و آزمون‌های رسا](docs/production-hardening.fa.md) و [راهنمای استقرار لینوکس](docs/staging.md) وضعیت آزمون‌ها، مجوز منابع و محدودیت‌های استقرار را توضیح می‌دهند.

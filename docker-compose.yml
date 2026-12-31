@@ -1,20 +1,15 @@
 name: resa
 services:
   resa:
-    image: ${RESA_IMAGE:-resa:staging}
+    image: ${RESA_IMAGE:-resa:local}
     build: .
     ports:
       - "127.0.0.1:${RESA_PORT:-8080}:8080"
     environment:
-      RESA_CONFIG: /config/channels.toml
+      RESA_LIVE_ORIGIN: ${RESA_LIVE_ORIGIN:-http://localhost:8080}
+      RESA_LIVE_CHANNELS: ${RESA_LIVE_CHANNELS:-}
       RESA_MAX_ACTIVE_CHANNELS: ${RESA_MAX_ACTIVE_CHANNELS:-1}
     volumes:
-      - type: bind
-        source: ${RESA_CHANNELS:-./configs/catalog.toml}
-        target: /config/channels.toml
-        read_only: true
-        bind:
-          create_host_path: false
       - type: bind
         source: ${RESA_WEIGHTS:-./models}
         target: /models
@@ -23,12 +18,13 @@ services:
           create_host_path: false
     read_only: true
     init: true
+    shm_size: ${RESA_SHM:-512m}
     tmpfs:
-      - /tmp:size=32m,noexec,nosuid
+      - /tmp:size=512m,nosuid,nodev
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    pids_limit: 128
+    pids_limit: 256
     mem_limit: ${RESA_MEMORY:-2g}
     cpus: ${RESA_CPUS:-2}
     stop_grace_period: 30s

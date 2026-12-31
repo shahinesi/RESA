@@ -1,10 +1,42 @@
 use axum::{body::Body, http::Request};
 use futures_util::StreamExt;
 use resa::{api, registry, subtitle::Piece};
+use tokio_tungstenite::tungstenite::{client::IntoClientRequest, http::HeaderValue};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 fn sample() -> registry::Registry {
     registry::parse(include_str!("../configs/channels.example.toml")).unwrap()
+}
+#[tokio::test]
+async fn live_socket_requires_the_configured_origin() {
+    let channels = resa::live::catalog(sample());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let origin = format!("http://{addr}");
+    let app = api::router_with_origin(channels, CancellationToken::new(), Some(origin.clone()));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for (header, expected) in [
+        (None, false),
+        (Some("https://example.com"), false),
+        (Some(origin.as_str()), true),
+    ] {
+        let mut request = format!("ws://{addr}/api/v1/channels/tv1/live")
+            .into_client_request()
+            .unwrap();
+        if let Some(value) = header {
+            request
+                .headers_mut()
+                .insert("origin", HeaderValue::from_str(value).unwrap());
+        }
+        let result = tokio_tungstenite::connect_async(request).await;
+        if expected {
+            let (mut socket, _) = result.unwrap();
+            socket.close(None).await.unwrap();
+        } else {
+            assert!(result.is_err());
+        }
+    }
+    server.abort();
 }
 #[tokio::test]
 async fn api_codes() {

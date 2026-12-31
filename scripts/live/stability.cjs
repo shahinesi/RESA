@@ -2,7 +2,7 @@
 const { chromium } = require('playwright-core')
 const { setTimeout:sleep } = require('node:timers/promises')
 const assert = require('node:assert/strict')
-const root = 'http://127.0.0.1:8080/'
+const root = process.env.RESA_TEST_URL || 'http://127.0.0.1:8080/'
 const status = async id => (await fetch(root+'api/v1/channels/'+id+'/status')).json()
 
 async function main(){
